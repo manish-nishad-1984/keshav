@@ -433,6 +433,7 @@ model Karigar {
   cuttingDistributions   CuttingDistribution[]
   accessoryTransactions  AccessoryTransaction[]
   pressEntries           PressEntry[]
+  cuttingEntries         CuttingEntry[]         @relation("CuttingEntryCuttingKarigar")
   documents              KarigarDocument[]
 
   @@unique([organizationId, code])
@@ -608,6 +609,14 @@ model CuttingEntry {
   // Pieces still in alteration when the lot was closed (cut - delivered - closedShortage).
   closedAlteration Int?
   closedById     String?     @db.Uuid
+  // Cutting labour (Dec 2026): the VARIABLE karigar who cut this lot, paid per piece. Rate type is
+  // OFFLINE / ONLINE / SET (co-ord set); the rate comes from Settings → Cutting rates when the lot is
+  // saved and is kept, so a later rate change never alters an old lot. Total = totalQuantity × rate,
+  // recomputed on every save. All empty on lots without a cutting karigar (every lot before this).
+  cuttingKarigarId String?   @db.Uuid
+  cuttingRateType  String?
+  cuttingRate      Decimal?  @db.Decimal(10, 2)
+  cuttingTotal     Decimal?  @db.Decimal(12, 2)
   deletedAt      DateTime?
   createdAt      DateTime    @default(now())
   updatedAt      DateTime    @updatedAt
@@ -624,8 +633,10 @@ model CuttingEntry {
   accessoryTransactions AccessoryTransaction[]
   productionEntries     ProductionEntry[]
   deliveries            Delivery[]
+  cuttingKarigar        Karigar?               @relation("CuttingEntryCuttingKarigar", fields: [cuttingKarigarId], references: [id])
 
   @@unique([bookId, lotNumber])
+  @@index([cuttingKarigarId])
   @@map("cutting_entries")
 }
 

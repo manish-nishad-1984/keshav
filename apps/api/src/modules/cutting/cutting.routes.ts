@@ -22,6 +22,11 @@ cuttingRouter.get('/color-photos/:cuttingEntryId', asyncHandler(controller.color
 // Header lot lookup: the full story of one lot (before /:id).
 cuttingRouter.get('/history/:lotNumber', requirePermission('cutting:view'), asyncHandler(controller.lotHistory));
 
+// Cutting labour rates (Settings → Cutting rates).
+cuttingRouter.get('/rates', requirePermission('cutting:view'), asyncHandler(controller.getRates));
+cuttingRouter.get('/karigar-options', requirePermission('cutting:view'), asyncHandler(controller.karigarOptions));
+cuttingRouter.put('/rates', requirePermission('company_settings:update'), asyncHandler(controller.saveRates));
+
 cuttingRouter.get('/', requirePermission('cutting:view'), asyncHandler(controller.list));
 cuttingRouter.get('/:id', requirePermission('cutting:view'), asyncHandler(controller.get));
 cuttingRouter.post('/', requirePermission('cutting:create'), asyncHandler(controller.create));

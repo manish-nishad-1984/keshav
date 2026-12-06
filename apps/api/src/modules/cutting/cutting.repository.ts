@@ -5,6 +5,7 @@ const includeRelations = {
   book: { select: { id: true, name: true } },
   party: true,
   patternType: true,
+  cuttingKarigar: { select: { id: true, code: true, fullName: true, salaryType: true } },
   item: { include: { category: true } },
   rows: {
     orderBy: { sortOrder: 'asc' },
@@ -79,6 +80,10 @@ interface CuttingEntryHeaderData {
   averageUnit: 'KILOGRAM' | 'METER';
   remainingFabric?: number | null;
   entryTime?: string | null;
+  cuttingKarigarId?: string | null;
+  cuttingRateType?: string | null;
+  cuttingRate?: number | null;
+  cuttingTotal?: number | null;
 }
 
 export interface CuttingRowData {

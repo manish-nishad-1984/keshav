@@ -16,6 +16,7 @@ import {
 } from "../ui/select";
 import { usePermissions } from "../../hooks/use-permissions";
 import { PressRatesCard } from "./PressRatesCard";
+import { CuttingRatesCard } from "./CuttingRatesCard";
 
 interface OrganizationDto {
   currency: string;
@@ -157,6 +158,7 @@ export const GeneralSettingsTab = () => {
         </CardContent>
       </Card>
       <PressRatesCard />
+      <CuttingRatesCard />
     </div>
   );
 };

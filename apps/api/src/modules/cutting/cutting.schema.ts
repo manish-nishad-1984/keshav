@@ -1,4 +1,5 @@
 import { z } from 'zod';
+import { CUTTING_RATE_TYPES } from './cutting-labour';
 
 export const listCuttingEntriesQuerySchema = z.object({
   page: z.coerce.number().int().min(1).default(1),
@@ -60,6 +61,9 @@ export const createCuttingEntrySchema = z.object({
   averageUnit: z.enum(['KILOGRAM', 'METER']),
   remainingFabric: z.coerce.number().min(0).nullable().optional(),
   rows: z.array(cuttingRowSchema).min(1),
+  // Optional: the Variable karigar who cut the lot (paid pieces × rate of the rate type).
+  cuttingKarigarId: z.string().uuid().nullable().optional(),
+  cuttingRateType: z.enum(CUTTING_RATE_TYPES).nullable().optional(),
 });
 export type CreateCuttingEntryInput = z.infer<typeof createCuttingEntrySchema>;
 
@@ -75,6 +79,14 @@ export const updateCuttingEntrySchema = z.object({
   averageUnit: z.enum(['KILOGRAM', 'METER']).optional(),
   remainingFabric: z.coerce.number().min(0).nullable().optional(),
   rows: z.array(cuttingRowSchema).min(1).optional(),
+  cuttingKarigarId: z.string().uuid().nullable().optional(),
+  cuttingRateType: z.enum(CUTTING_RATE_TYPES).nullable().optional(),
+});
+
+export const cuttingRatesSchema = z.object({
+  offline: z.coerce.number().positive().max(10000),
+  online: z.coerce.number().positive().max(10000),
+  set: z.coerce.number().positive().max(10000),
 });
 export type UpdateCuttingEntryInput = z.infer<typeof updateCuttingEntrySchema>;
 

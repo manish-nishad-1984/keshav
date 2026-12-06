@@ -2,6 +2,7 @@ import type { Request, Response } from 'express';
 import { ok, okList } from '../../lib/response';
 import {
   closeLotSchema,
+  cuttingRatesSchema,
   createCuttingEntrySchema,
   listCuttingEntriesQuerySchema,
   lotLookupQuerySchema,
@@ -9,6 +10,7 @@ import {
 } from './cutting.schema';
 import * as service from './cutting.service';
 import { getLotHistory } from './lot-history';
+import { getCuttingRates, listCuttingKarigarOptions, saveCuttingRates } from './cutting-labour';
 
 export const list = async (req: Request, res: Response) => {
   const query = listCuttingEntriesQuerySchema.parse(req.query);
@@ -68,4 +70,16 @@ export const close = async (req: Request, res: Response) => {
 
 export const reopen = async (req: Request, res: Response) => {
   ok(res, await service.reopenCuttingEntry(req.auth!.organizationId, req.params.id, req.auth!.userId));
+};
+
+export const getRates = async (req: Request, res: Response) => {
+  ok(res, await getCuttingRates(req.auth!.organizationId));
+};
+
+export const saveRates = async (req: Request, res: Response) => {
+  ok(res, await saveCuttingRates(req.auth!.organizationId, cuttingRatesSchema.parse(req.body)));
+};
+
+export const karigarOptions = async (req: Request, res: Response) => {
+  ok(res, await listCuttingKarigarOptions(req.auth!.organizationId));
 };

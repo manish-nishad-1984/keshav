@@ -83,6 +83,32 @@ export interface CuttingEntry {
   closeReason: 'DAMAGED' | 'SHORTAGE' | 'RETURNED_BY_PARTY' | null;
   closeNote: string | null;
   closedShortage: number | null;
+  /** Cutting labour (optional): the Variable karigar who cut the lot, paid pieces × rate. */
+  cuttingKarigarId: string | null;
+  cuttingKarigar: { id: string; code: string; fullName: string } | null;
+  cuttingRateType: CuttingRateType | null;
+  cuttingRate: string | null;
+  cuttingTotal: string | null;
+}
+
+export type CuttingRateType = 'OFFLINE' | 'ONLINE' | 'SET';
+export interface CuttingRates {
+  offline: number;
+  online: number;
+  set: number;
+}
+export const CUTTING_RATES_QUERY_KEY = ['cutting-rates'] as const;
+export const CUTTING_RATE_TYPE_LABELS: Record<CuttingRateType, string> = {
+  OFFLINE: 'Offline',
+  ONLINE: 'Online',
+  SET: 'Co-ord set',
+};
+export const rateOf = (rates: CuttingRates, type: CuttingRateType) => (type === 'SET' ? rates.set : type === 'ONLINE' ? rates.online : rates.offline);
+export interface CuttingKarigarOption {
+  id: string;
+  code: string;
+  fullName: string;
+  workType: { name: string };
 }
 
 export const AVERAGE_UNIT_SHORT: Record<AverageUnit, string> = {

@@ -11,6 +11,7 @@ import { getColor } from '../colors/colors.service';
 import { countDistributionsForCuttingEntry, sumDistributedByCell } from '../cutting-distribution/cutting-distribution.repository';
 import { lockCuttingEntry } from '../deliveries/deliveries.repository';
 import { assertLotOpen } from './lot-open';
+import { resolveCuttingLabour } from './cutting-labour';
 import * as repo from './cutting.repository';
 import type { CuttingRowData } from './cutting.repository';
 import type { CreateCuttingEntryInput, ListCuttingEntriesQuery, UpdateCuttingEntryInput } from './cutting.schema';
@@ -87,8 +88,10 @@ export const createCuttingEntry = async (
   await validateReferences(organizationId, input);
 
   const { rows, totalQuantity } = buildRows(input.rows);
-  const { rows: _rows, ...header } = input;
+  const { rows: _rows, cuttingKarigarId, cuttingRateType, ...rest } = input;
   void _rows;
+  const labour = await resolveCuttingLabour(organizationId, { cuttingKarigarId, cuttingRateType, isOnline: input.isOnline }, totalQuantity);
+  const header = { ...rest, ...labour };
 
   // The lot number is assigned here, never by the client: the book row is locked for the length
   // of the transaction so concurrent saves get consecutive numbers.
@@ -115,8 +118,16 @@ export const updateCuttingEntry = async (
   await validateReferences(organizationId, input);
 
   const built = input.rows ? buildRows(input.rows) : undefined;
-  const { rows: _rows, ...header } = input;
+  const { rows: _rows, cuttingKarigarId, cuttingRateType, ...rest } = input;
   void _rows;
+  // Cutting labour follows the lot's pieces on every save (its saved rate is kept, see cutting-labour).
+  const labour = await resolveCuttingLabour(
+    organizationId,
+    { cuttingKarigarId, cuttingRateType, isOnline: input.isOnline ?? existing.isOnline },
+    built?.totalQuantity ?? existing.totalQuantity,
+    existing,
+  );
+  const header = { ...rest, ...labour };
 
   // The design can't change once pieces were produced, nor the party once something was delivered.
   if (input.itemId && input.itemId !== existing.itemId && (await prisma.productionEntry.count({ where: { cuttingEntryId: id, deletedAt: null } })) > 0) {

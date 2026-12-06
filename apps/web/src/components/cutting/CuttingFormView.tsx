@@ -22,8 +22,11 @@ import { cn } from '../../lib/utils';
 import { ColourThumb } from '../common/ColourThumb';
 import type { Item } from '../items/item-constants';
 import type { Party } from '../parties/party-constants';
-import type { AverageUnit, Color, CuttingEntry, CuttingRowInput, PatternType, Size } from './cutting-constants';
-import { AVERAGE_UNIT_LABELS, AVERAGE_UNIT_SHORT, fabricRequired } from './cutting-constants';
+import type { AverageUnit, Color, CuttingEntry, CuttingKarigarOption, CuttingRates, CuttingRateType, CuttingRowInput, PatternType, Size } from './cutting-constants';
+import { AVERAGE_UNIT_LABELS, AVERAGE_UNIT_SHORT, CUTTING_RATE_TYPE_LABELS, CUTTING_RATES_QUERY_KEY, fabricRequired, rateOf } from './cutting-constants';
+
+const NO_KARIGAR = '__none';
+const inr = (n: number) => `₹${n.toLocaleString('en-IN', { maximumFractionDigits: 2 })}`;
 
 interface CuttingFormViewProps {
   entry: CuttingEntry | null;
@@ -60,6 +63,9 @@ const emptyHeader = () => ({
   averageValue: '' as number | '',
   averageUnit: 'KILOGRAM' as AverageUnit,
   remainingFabric: '' as number | '',
+  cuttingKarigarId: '',
+  // null = follow Online / Offline; 'SET' etc. once the user picks one.
+  cuttingRateType: null as CuttingRateType | null,
 });
 
 export const CuttingFormView = ({ entry, onDone, onCancel }: CuttingFormViewProps) => {
@@ -98,6 +104,14 @@ export const CuttingFormView = ({ entry, onDone, onCancel }: CuttingFormViewProp
     queryKey: PARTIES_QUERY_KEY,
     queryFn: () => apiClient.get<Party[]>('/parties'),
   });
+  const { data: cuttingRates } = useQuery({
+    queryKey: CUTTING_RATES_QUERY_KEY,
+    queryFn: () => apiClient.get<CuttingRates>('/cutting/rates'),
+  });
+  const { data: cuttingKarigars } = useQuery({
+    queryKey: ['cutting', 'karigar-options'],
+    queryFn: () => apiClient.get<CuttingKarigarOption[]>('/cutting/karigar-options'),
+  });
   const activePatternTypes = patternTypes?.filter((p) => p.isActive) ?? [];
   const activeItems = items?.items.filter((i) => i.isActive) ?? [];
   const selectedItem = items?.items.find((i) => i.id === form.itemId);
@@ -133,6 +147,8 @@ export const CuttingFormView = ({ entry, onDone, onCancel }: CuttingFormViewProp
         averageValue: Number(entry.averageValue),
         averageUnit: entry.averageUnit,
         remainingFabric: entry.remainingFabric == null ? '' : Number(entry.remainingFabric),
+        cuttingKarigarId: entry.cuttingKarigarId ?? '',
+        cuttingRateType: entry.cuttingRateType,
       });
       setRows(
         entry.rows.length
@@ -161,6 +177,20 @@ export const CuttingFormView = ({ entry, onDone, onCancel }: CuttingFormViewProp
   const fabric = fabricRequired(grandTotal, form.pieces, form.averageValue);
   const unit = AVERAGE_UNIT_SHORT[form.averageUnit];
 
+  // Cutting labour preview — the server works out the same on save. A lot keeps its saved rate while
+  // the rate type stays the same; otherwise today's rate from Settings applies.
+  const rateType: CuttingRateType = form.cuttingRateType ?? (form.isOnline ? 'ONLINE' : 'OFFLINE');
+  const keptRate = entry?.cuttingRate != null && entry.cuttingRateType === rateType ? Number(entry.cuttingRate) : null;
+  const labourRate = keptRate ?? (cuttingRates ? rateOf(cuttingRates, rateType) : null);
+  const labourTotal = labourRate !== null ? Math.round(grandTotal * labourRate * 100) / 100 : null;
+  // The lot's own karigar stays listed even if since made inactive / fixed.
+  const karigarOptions = [
+    ...(entry?.cuttingKarigar && !cuttingKarigars?.some((k) => k.id === entry.cuttingKarigarId)
+      ? [{ ...entry.cuttingKarigar, workType: { name: '' } }]
+      : []),
+    ...(cuttingKarigars ?? []),
+  ];
+
   const mutation = useMutation({
     mutationFn: async () => {
       const payload = {
@@ -174,6 +204,8 @@ export const CuttingFormView = ({ entry, onDone, onCancel }: CuttingFormViewProp
         averageValue: form.averageValue,
         averageUnit: form.averageUnit,
         remainingFabric: form.remainingFabric === '' ? null : form.remainingFabric,
+        cuttingKarigarId: form.cuttingKarigarId || null,
+        cuttingRateType: form.cuttingKarigarId ? rateType : null,
         rows: rows.map((r) => ({
           colorId: r.colorId,
           photoUrl: r.photoUrl,
@@ -303,7 +335,10 @@ export const CuttingFormView = ({ entry, onDone, onCancel }: CuttingFormViewProp
                         name="isOnline"
                         className="size-4 shrink-0 cursor-pointer appearance-none rounded-full border border-input bg-card transition-[border-color,border-width] duration-150 checked:border-[5px] checked:border-primary hover:border-primary/60 focus-visible:outline-none focus-visible:ring-[3px] focus-visible:ring-primary/20"
                         checked={form.isOnline === option.value}
-                        onChange={() => setForm((f) => ({ ...f, isOnline: option.value }))}
+                        onChange={() =>
+                          // The cutting rate follows Online / Offline unless Co-ord set was picked.
+                          setForm((f) => ({ ...f, isOnline: option.value, cuttingRateType: f.cuttingRateType === 'SET' ? 'SET' : null }))
+                        }
                       />
                       {option.label}
                     </label>
@@ -422,6 +457,60 @@ export const CuttingFormView = ({ entry, onDone, onCancel }: CuttingFormViewProp
                   </span>
                 </div>
               </FormField>
+            </div>
+
+            {/* Cutting labour — only for a Variable (per piece) cutting karigar; leave empty otherwise. */}
+            <div className="grid grid-cols-1 gap-x-4 gap-y-3 rounded-md border border-dashed border-border p-3 sm:grid-cols-2 lg:grid-cols-3">
+              <FormField label="Cutting Karigar" htmlFor="cutting-karigar" hint="Variable karigar paid per piece (optional)">
+                <Select
+                  value={form.cuttingKarigarId || NO_KARIGAR}
+                  onValueChange={(v) => setForm((f) => ({ ...f, cuttingKarigarId: v === NO_KARIGAR ? '' : v }))}
+                >
+                  <SelectTrigger id="cutting-karigar">
+                    <SelectValue placeholder="None" />
+                  </SelectTrigger>
+                  <SelectContent>
+                    <SelectItem value={NO_KARIGAR}>None (no cutting labour)</SelectItem>
+                    {karigarOptions.map((k) => (
+                      <SelectItem key={k.id} value={k.id}>
+                        {k.fullName}
+                        {k.workType.name ? ` · ${k.workType.name}` : ''}
+                      </SelectItem>
+                    ))}
+                  </SelectContent>
+                </Select>
+              </FormField>
+
+              {form.cuttingKarigarId ? (
+                <>
+                  <FormField label="Cutting Rate" htmlFor="cutting-rate-type" hint="Rates are set in Settings → General">
+                    <Select value={rateType} onValueChange={(v) => setForm((f) => ({ ...f, cuttingRateType: v as CuttingRateType }))}>
+                      <SelectTrigger id="cutting-rate-type">
+                        <SelectValue />
+                      </SelectTrigger>
+                      <SelectContent>
+                        {(Object.keys(CUTTING_RATE_TYPE_LABELS) as CuttingRateType[]).map((t) => {
+                          const r = entry?.cuttingRate != null && entry.cuttingRateType === t ? Number(entry.cuttingRate) : cuttingRates ? rateOf(cuttingRates, t) : null;
+                          return (
+                            <SelectItem key={t} value={t}>
+                              {CUTTING_RATE_TYPE_LABELS[t]}
+                              {r !== null ? ` — ${inr(r)} / pc` : ''}
+                            </SelectItem>
+                          );
+                        })}
+                      </SelectContent>
+                    </Select>
+                  </FormField>
+                  <FormField label="Cutting Labour">
+                    <div className="flex h-9 items-center rounded-md bg-muted px-3 text-sm">
+                      <span className="numeric">{formatQty(grandTotal)} pcs × {labourRate !== null ? inr(labourRate) : '—'} =</span>
+                      <output aria-live="polite" className="numeric ml-auto font-semibold text-primary">
+                        {labourTotal !== null ? inr(labourTotal) : '—'}
+                      </output>
+                    </div>
+                  </FormField>
+                </>
+              ) : null}
             </div>
 
             {/* Production — one row per colour, pieces per size */}

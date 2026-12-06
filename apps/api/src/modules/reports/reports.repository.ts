@@ -5,7 +5,7 @@ import { getEarningsByKarigar } from '../payments/earnings';
 const dateFilter = (dateFrom?: Date, dateTo?: Date): Prisma.ProductionEntryWhereInput['date'] | undefined =>
   dateFrom || dateTo ? { ...(dateFrom ? { gte: dateFrom } : {}), ...(dateTo ? { lte: dateTo } : {}) } : undefined;
 
-// Per-karigar report on the shared earnings (stitching, overlock, flatlock, press, salary) — the
+// Per-karigar report on the shared earnings (stitching, overlock, flatlock, press, cutting, salary) — the
 // same figures as the Payments ledger and the dashboard.
 export const getKarigarSummary = async (organizationId: string, dateFrom?: Date, dateTo?: Date) => {
   const [karigars, earnings] = await Promise.all([
@@ -62,7 +62,7 @@ export const getMonthlySummary = async (organizationId: string, dateFrom?: Date,
     return Prisma.join(conditions, ' AND ');
   };
 
-  const [production, press, sample, salary] = await Promise.all([
+  const [production, press, cutting, sample, salary] = await Promise.all([
 
     prisma.$queryRaw<{ month: string; totalQuantity: number; totalAmount: string }[]>(Prisma.sql`
       SELECT to_char(date_trunc('month', "date"), 'YYYY-MM') AS month,
@@ -76,6 +76,12 @@ export const getMonthlySummary = async (organizationId: string, dateFrom?: Date,
       SELECT to_char(date_trunc('month', "date"), 'YYYY-MM') AS month, SUM("total")::numeric(14,2) AS "totalAmount"
       FROM "press_entries"
       WHERE ${where()}
+      GROUP BY month
+    `),
+    prisma.$queryRaw<{ month: string; totalAmount: string }[]>(Prisma.sql`
+      SELECT to_char(date_trunc('month', "date"), 'YYYY-MM') AS month, SUM("cuttingTotal")::numeric(14,2) AS "totalAmount"
+      FROM "cutting_entries"
+      WHERE ${where([Prisma.sql`"cuttingTotal" IS NOT NULL`])}
       GROUP BY month
     `),
     prisma.$queryRaw<{ month: string; totalAmount: string }[]>(Prisma.sql`
@@ -103,6 +109,6 @@ export const getMonthlySummary = async (organizationId: string, dateFrom?: Date,
     row(r.month).totalQuantity += r.totalQuantity;
     row(r.month).totalAmount += Number(r.totalAmount);
   });
-  [...press, ...sample, ...salary].forEach((r) => (row(r.month).totalAmount += Number(r.totalAmount)));
+  [...press, ...cutting, ...sample, ...salary].forEach((r) => (row(r.month).totalAmount += Number(r.totalAmount)));
   return [...months.values()].sort((x, y) => x.month.localeCompare(y.month));
 };
