@@ -1,5 +1,4 @@
 import { z } from 'zod';
-import { CUTTING_RATE_TYPES } from './cutting-labour';
 
 export const listCuttingEntriesQuerySchema = z.object({
   page: z.coerce.number().int().min(1).default(1),
@@ -63,7 +62,7 @@ export const createCuttingEntrySchema = z.object({
   rows: z.array(cuttingRowSchema).min(1),
   // Optional: the Variable karigar who cut the lot (paid pieces × rate of the rate type).
   cuttingKarigarId: z.string().uuid().nullable().optional(),
-  cuttingRateType: z.enum(CUTTING_RATE_TYPES).nullable().optional(),
+  cuttingRateType: z.string().trim().min(1).max(40).nullable().optional(),
 });
 export type CreateCuttingEntryInput = z.infer<typeof createCuttingEntrySchema>;
 
@@ -80,13 +79,21 @@ export const updateCuttingEntrySchema = z.object({
   remainingFabric: z.coerce.number().min(0).nullable().optional(),
   rows: z.array(cuttingRowSchema).min(1).optional(),
   cuttingKarigarId: z.string().uuid().nullable().optional(),
-  cuttingRateType: z.enum(CUTTING_RATE_TYPES).nullable().optional(),
+  cuttingRateType: z.string().trim().min(1).max(40).nullable().optional(),
 });
 
+// Settings → Cutting rates: the whole list of rate types (Offline and Online must stay in it).
 export const cuttingRatesSchema = z.object({
-  offline: z.coerce.number().positive().max(10000),
-  online: z.coerce.number().positive().max(10000),
-  set: z.coerce.number().positive().max(10000),
+  types: z
+    .array(
+      z.object({
+        id: z.string().trim().max(40).optional(),
+        name: z.string().trim().min(1).max(60),
+        rate: z.coerce.number().positive().max(10000),
+      }),
+    )
+    .min(2)
+    .max(50),
 });
 export type UpdateCuttingEntryInput = z.infer<typeof updateCuttingEntrySchema>;
 

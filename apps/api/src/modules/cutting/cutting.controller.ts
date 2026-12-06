@@ -10,7 +10,7 @@ import {
 } from './cutting.schema';
 import * as service from './cutting.service';
 import { getLotHistory } from './lot-history';
-import { getCuttingRates, listCuttingKarigarOptions, saveCuttingRates } from './cutting-labour';
+import { getCuttingRateTypes, listCuttingKarigarOptions, saveCuttingRateTypes } from './cutting-labour';
 
 export const list = async (req: Request, res: Response) => {
   const query = listCuttingEntriesQuerySchema.parse(req.query);
@@ -73,11 +73,11 @@ export const reopen = async (req: Request, res: Response) => {
 };
 
 export const getRates = async (req: Request, res: Response) => {
-  ok(res, await getCuttingRates(req.auth!.organizationId));
+  ok(res, await getCuttingRateTypes(req.auth!.organizationId));
 };
 
 export const saveRates = async (req: Request, res: Response) => {
-  ok(res, await saveCuttingRates(req.auth!.organizationId, cuttingRatesSchema.parse(req.body)));
+  ok(res, await saveCuttingRateTypes(req.auth!.organizationId, cuttingRatesSchema.parse(req.body).types));
 };
 
 export const karigarOptions = async (req: Request, res: Response) => {

@@ -22,8 +22,8 @@ import { cn } from '../../lib/utils';
 import { ColourThumb } from '../common/ColourThumb';
 import type { Item } from '../items/item-constants';
 import type { Party } from '../parties/party-constants';
-import type { AverageUnit, Color, CuttingEntry, CuttingKarigarOption, CuttingRates, CuttingRateType, CuttingRowInput, PatternType, Size } from './cutting-constants';
-import { AVERAGE_UNIT_LABELS, AVERAGE_UNIT_SHORT, CUTTING_RATE_TYPE_LABELS, CUTTING_RATES_QUERY_KEY, fabricRequired, rateOf } from './cutting-constants';
+import type { AverageUnit, Color, CuttingEntry, CuttingKarigarOption, CuttingRateTypeDef, CuttingRowInput, PatternType, Size } from './cutting-constants';
+import { AVERAGE_UNIT_LABELS, AVERAGE_UNIT_SHORT, CUTTING_AUTO_TYPE_IDS, CUTTING_RATES_QUERY_KEY, fabricRequired } from './cutting-constants';
 
 const NO_KARIGAR = '__none';
 const inr = (n: number) => `₹${n.toLocaleString('en-IN', { maximumFractionDigits: 2 })}`;
@@ -64,8 +64,8 @@ const emptyHeader = () => ({
   averageUnit: 'KILOGRAM' as AverageUnit,
   remainingFabric: '' as number | '',
   cuttingKarigarId: '',
-  // null = follow Online / Offline; 'SET' etc. once the user picks one.
-  cuttingRateType: null as CuttingRateType | null,
+  // null = follow Online / Offline; a rate type id from Settings once the user picks one.
+  cuttingRateType: null as string | null,
 });
 
 export const CuttingFormView = ({ entry, onDone, onCancel }: CuttingFormViewProps) => {
@@ -106,7 +106,7 @@ export const CuttingFormView = ({ entry, onDone, onCancel }: CuttingFormViewProp
   });
   const { data: cuttingRates } = useQuery({
     queryKey: CUTTING_RATES_QUERY_KEY,
-    queryFn: () => apiClient.get<CuttingRates>('/cutting/rates'),
+    queryFn: () => apiClient.get<CuttingRateTypeDef[]>('/cutting/rates'),
   });
   const { data: cuttingKarigars } = useQuery({
     queryKey: ['cutting', 'karigar-options'],
@@ -179,9 +179,16 @@ export const CuttingFormView = ({ entry, onDone, onCancel }: CuttingFormViewProp
 
   // Cutting labour preview — the server works out the same on save. A lot keeps its saved rate while
   // the rate type stays the same; otherwise today's rate from Settings applies.
-  const rateType: CuttingRateType = form.cuttingRateType ?? (form.isOnline ? 'ONLINE' : 'OFFLINE');
-  const keptRate = entry?.cuttingRate != null && entry.cuttingRateType === rateType ? Number(entry.cuttingRate) : null;
-  const labourRate = keptRate ?? (cuttingRates ? rateOf(cuttingRates, rateType) : null);
+  const rateType: string = form.cuttingRateType ?? (form.isOnline ? 'ONLINE' : 'OFFLINE');
+  // Rate types to choose from: Settings' list, plus the lot's saved one (at its saved rate and name,
+  // even if since changed or removed in Settings).
+  const rateTypeOptions: CuttingRateTypeDef[] = (cuttingRates ?? []).map((t) =>
+    entry?.cuttingRate != null && entry.cuttingRateType === t.id ? { ...t, rate: Number(entry.cuttingRate) } : t,
+  );
+  if (entry?.cuttingRate != null && entry.cuttingRateType && !rateTypeOptions.some((t) => t.id === entry.cuttingRateType)) {
+    rateTypeOptions.push({ id: entry.cuttingRateType, name: entry.cuttingRateLabel ?? entry.cuttingRateType, rate: Number(entry.cuttingRate) });
+  }
+  const labourRate = rateTypeOptions.find((t) => t.id === rateType)?.rate ?? null;
   const labourTotal = labourRate !== null ? Math.round(grandTotal * labourRate * 100) / 100 : null;
   // The lot's own karigar stays listed even if since made inactive / fixed.
   const karigarOptions = [
@@ -336,8 +343,8 @@ export const CuttingFormView = ({ entry, onDone, onCancel }: CuttingFormViewProp
                         className="size-4 shrink-0 cursor-pointer appearance-none rounded-full border border-input bg-card transition-[border-color,border-width] duration-150 checked:border-[5px] checked:border-primary hover:border-primary/60 focus-visible:outline-none focus-visible:ring-[3px] focus-visible:ring-primary/20"
                         checked={form.isOnline === option.value}
                         onChange={() =>
-                          // The cutting rate follows Online / Offline unless Co-ord set was picked.
-                          setForm((f) => ({ ...f, isOnline: option.value, cuttingRateType: f.cuttingRateType === 'SET' ? 'SET' : null }))
+                          // The cutting rate follows Online / Offline unless a set type (e.g. co-ord set) was picked.
+                          setForm((f) => ({ ...f, isOnline: option.value, cuttingRateType: f.cuttingRateType && !CUTTING_AUTO_TYPE_IDS.includes(f.cuttingRateType) ? f.cuttingRateType : null }))
                         }
                       />
                       {option.label}
@@ -484,20 +491,16 @@ export const CuttingFormView = ({ entry, onDone, onCancel }: CuttingFormViewProp
               {form.cuttingKarigarId ? (
                 <>
                   <FormField label="Cutting Rate" htmlFor="cutting-rate-type" hint="Rates are set in Settings → General">
-                    <Select value={rateType} onValueChange={(v) => setForm((f) => ({ ...f, cuttingRateType: v as CuttingRateType }))}>
+                    <Select value={rateType} onValueChange={(v) => setForm((f) => ({ ...f, cuttingRateType: v }))}>
                       <SelectTrigger id="cutting-rate-type">
                         <SelectValue />
                       </SelectTrigger>
                       <SelectContent>
-                        {(Object.keys(CUTTING_RATE_TYPE_LABELS) as CuttingRateType[]).map((t) => {
-                          const r = entry?.cuttingRate != null && entry.cuttingRateType === t ? Number(entry.cuttingRate) : cuttingRates ? rateOf(cuttingRates, t) : null;
-                          return (
-                            <SelectItem key={t} value={t}>
-                              {CUTTING_RATE_TYPE_LABELS[t]}
-                              {r !== null ? ` — ${inr(r)} / pc` : ''}
-                            </SelectItem>
-                          );
-                        })}
+                        {rateTypeOptions.map((t) => (
+                          <SelectItem key={t.id} value={t.id}>
+                            {t.name} — {inr(t.rate)} / pc
+                          </SelectItem>
+                        ))}
                       </SelectContent>
                     </Select>
                   </FormField>

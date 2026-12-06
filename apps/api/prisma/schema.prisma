@@ -615,6 +615,7 @@ model CuttingEntry {
   // recomputed on every save. All empty on lots without a cutting karigar (every lot before this).
   cuttingKarigarId String?   @db.Uuid
   cuttingRateType  String?
+  cuttingRateLabel String?
   cuttingRate      Decimal?  @db.Decimal(10, 2)
   cuttingTotal     Decimal?  @db.Decimal(12, 2)
   deletedAt      DateTime?

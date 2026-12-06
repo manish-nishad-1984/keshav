@@ -82,6 +82,7 @@ interface CuttingEntryHeaderData {
   entryTime?: string | null;
   cuttingKarigarId?: string | null;
   cuttingRateType?: string | null;
+  cuttingRateLabel?: string | null;
   cuttingRate?: number | null;
   cuttingTotal?: number | null;
 }
