@@ -5,14 +5,17 @@ import {
   getCoreRowModel,
   getFacetedUniqueValues,
   getFilteredRowModel,
+  getPaginationRowModel,
   getSortedRowModel,
   useReactTable,
   type Column,
   type ColumnFiltersState,
   type FilterFn,
+  type PaginationState,
   type SortingState,
 } from '@tanstack/react-table';
-import { ArrowDown, ArrowUp, ArrowUpDown, Search, X } from 'lucide-react';
+import { ArrowDown, ArrowUp, ArrowUpDown, IndianRupee, Layers, ListOrdered, Search, Shirt, Users, X } from 'lucide-react';
+import { Pagination } from '../ui/pagination';
 import { Input } from '../ui/input';
 import { Button } from '../ui/button';
 import { fieldBase } from '../ui/field-styles';
@@ -129,11 +132,13 @@ export const DailyProductionGrid = ({ lines, onVisibleRowsChange }: DailyProduct
   const [sorting, setSorting] = useState<SortingState>([]);
   const [columnFilters, setColumnFilters] = useState<ColumnFiltersState>([]);
   const [globalFilter, setGlobalFilter] = useState('');
+  const [pagination, setPagination] = useState<PaginationState>({ pageIndex: 0, pageSize: 25 });
 
   const table = useReactTable({
     data,
     columns,
-    state: { sorting, columnFilters, globalFilter },
+    state: { sorting, columnFilters, globalFilter, pagination },
+    onPaginationChange: setPagination,
     onSortingChange: setSorting,
     onColumnFiltersChange: setColumnFilters,
     onGlobalFilterChange: setGlobalFilter,
@@ -146,20 +151,49 @@ export const DailyProductionGrid = ({ lines, onVisibleRowsChange }: DailyProduct
     getCoreRowModel: getCoreRowModel(),
     getFilteredRowModel: getFilteredRowModel(),
     getSortedRowModel: getSortedRowModel(),
+    getPaginationRowModel: getPaginationRowModel(),
     getFacetedUniqueValues: getFacetedUniqueValues(),
   });
 
-  const rows = table.getRowModel().rows;
-  const totalQty = rows.reduce((s, r) => s + r.original.qty, 0);
-  const totalAmount = rows.reduce((s, r) => s + r.original.amount, 0);
+  // All rows left by the filters (every page): summary, totals, Print and Export use these.
+  const allRows = table.getPrePaginationRowModel().rows;
+  const pageRowIds = new Set(table.getRowModel().rows.map((r) => r.id));
+  const totalQty = allRows.reduce((s, r) => s + r.original.qty, 0);
+  const totalAmount = allRows.reduce((s, r) => s + r.original.amount, 0);
+  const karigarCount = new Set(allRows.map((r) => r.original.karigar)).size;
+  const designCount = new Set(allRows.map((r) => r.original.design)).size;
   const filtered = globalFilter.trim() !== '' || columnFilters.length > 0;
+  const pageCount = table.getPageCount();
 
   useEffect(() => {
-    onVisibleRowsChange?.(rows.map((r) => r.original));
-  }, [rows, onVisibleRowsChange]);
+    onVisibleRowsChange?.(allRows.map((r) => r.original));
+  }, [allRows, onVisibleRowsChange]);
+
+  const stats = [
+    { label: 'Entries', value: allRows.length.toLocaleString('en-IN'), icon: ListOrdered, tone: 'border-sky-500/30 bg-sky-500/10 text-sky-700 dark:text-sky-300' },
+    { label: 'Total pieces', value: totalQty.toLocaleString('en-IN'), icon: Layers, tone: 'border-violet-500/30 bg-violet-500/10 text-violet-700 dark:text-violet-300' },
+    { label: 'Total amount', value: `₹ ${formatMoney(totalAmount)}`, icon: IndianRupee, tone: 'border-emerald-500/30 bg-emerald-500/10 text-emerald-700 dark:text-emerald-300' },
+    { label: 'Karigars', value: karigarCount.toLocaleString('en-IN'), icon: Users, tone: 'border-amber-500/30 bg-amber-500/10 text-amber-700 dark:text-amber-300' },
+    { label: 'Designs', value: designCount.toLocaleString('en-IN'), icon: Shirt, tone: 'border-rose-500/30 bg-rose-500/10 text-rose-700 dark:text-rose-300' },
+  ];
 
   return (
     <div>
+      {/* Summary of what the filters leave (all pages) */}
+      <div className="grid grid-cols-2 gap-3 border-b border-border p-3 sm:grid-cols-3 lg:grid-cols-5">
+        {stats.map((st) => (
+          <div key={st.label} className={cn('flex items-center gap-3 rounded-lg border px-3 py-2.5', st.tone)}>
+            <span className="flex size-9 shrink-0 items-center justify-center rounded-md bg-background/70">
+              <st.icon className="size-4" />
+            </span>
+            <div className="min-w-0">
+              <p className="text-2xs font-medium uppercase tracking-wider opacity-80">{st.label}</p>
+              <p className="numeric truncate text-base font-semibold text-foreground">{st.value}</p>
+            </div>
+          </div>
+        ))}
+      </div>
+
       <div className="no-print flex flex-wrap items-center gap-2 border-b border-border p-3">
         <div className="relative w-full sm:w-72">
           <Search className="pointer-events-none absolute left-2.5 top-1/2 size-4 -translate-y-1/2 text-muted-foreground" />
@@ -183,9 +217,20 @@ export const DailyProductionGrid = ({ lines, onVisibleRowsChange }: DailyProduct
             <X /> Clear filters
           </Button>
         ) : null}
-        <span className="ml-auto text-xs text-muted-foreground">
-          {rows.length === data.length ? `${data.length} entries` : `${rows.length} of ${data.length} entries`}
-        </span>
+        <label className="ml-auto flex items-center gap-2 text-xs text-muted-foreground">
+          Rows per page
+          <select
+            className={cn(fieldBase, 'h-8 px-2 text-xs')}
+            value={pagination.pageSize}
+            onChange={(e) => setPagination({ pageIndex: 0, pageSize: Number(e.target.value) })}
+          >
+            {[25, 50, 100].map((n) => (
+              <option key={n} value={n}>
+                {n}
+              </option>
+            ))}
+          </select>
+        </label>
       </div>
 
       <table className="data-table w-full text-left text-sm">
@@ -221,9 +266,10 @@ export const DailyProductionGrid = ({ lines, onVisibleRowsChange }: DailyProduct
           </tr>
         </thead>
         <tbody>
-          {rows.map((row, i) => (
-            <tr key={row.id} className="border-b border-border last:border-0">
-              <td className="px-3 py-2">{i + 1}</td>
+          {/* Every filtered row is rendered; rows of other pages show only when printing. */}
+          {allRows.map((row, i) => (
+            <tr key={row.id} className={cn('border-b border-border last:border-0', !pageRowIds.has(row.id) && 'hidden print:table-row')}>
+              <td className="px-3 py-2 text-muted-foreground">{i + 1}</td>
               {row.getVisibleCells().map((cell) => (
                 <td key={cell.id} className={cn('px-3 py-2', metaOf(cell.column).numeric && 'numeric text-right')}>
                   {flexRender(cell.column.columnDef.cell, cell.getContext())}
@@ -231,7 +277,7 @@ export const DailyProductionGrid = ({ lines, onVisibleRowsChange }: DailyProduct
               ))}
             </tr>
           ))}
-          {!rows.length ? (
+          {!allRows.length ? (
             <tr>
               <td colSpan={columns.length + 1} className="px-3 py-8 text-center text-muted-foreground">
                 {data.length ? 'No entries match these filters.' : 'No data for this range.'}
@@ -239,11 +285,11 @@ export const DailyProductionGrid = ({ lines, onVisibleRowsChange }: DailyProduct
             </tr>
           ) : null}
         </tbody>
-        {rows.length ? (
+        {allRows.length ? (
           <tfoot>
             <tr className="border-t border-border font-semibold">
               <td colSpan={5} className="px-3 py-2 text-right">
-                Total
+                Total{pageCount > 1 ? <span className="no-print font-normal text-muted-foreground"> (all {allRows.length} entries)</span> : null}
               </td>
               <td className="numeric px-3 py-2 text-right">{totalQty.toLocaleString('en-IN')}</td>
               <td />
@@ -252,6 +298,19 @@ export const DailyProductionGrid = ({ lines, onVisibleRowsChange }: DailyProduct
           </tfoot>
         ) : null}
       </table>
+
+      <Pagination
+        className="no-print border-t border-border"
+        meta={{
+          page: pagination.pageIndex + 1,
+          pageSize: pagination.pageSize,
+          total: allRows.length,
+          totalPages: Math.max(1, pageCount),
+          hasPrev: table.getCanPreviousPage(),
+          hasNext: table.getCanNextPage(),
+        }}
+        onPageChange={(p) => table.setPageIndex(p - 1)}
+      />
     </div>
   );
 };
