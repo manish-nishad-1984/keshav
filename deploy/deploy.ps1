@@ -12,7 +12,9 @@
 
 param(
   # Skip step 2 (useful when you know there is no schema change).
-  [switch]$SkipMigrations
+  [switch]$SkipMigrations,
+  # Skip step 1 and upload the build already on disk (resume a deploy whose upload broke off).
+  [switch]$SkipBuild
 )
 
 $root = Split-Path $PSScriptRoot -Parent
@@ -56,6 +58,9 @@ if ($dirty) {
 Write-Host ("Deploying commit " + (git log --oneline -1)) -ForegroundColor Gray
 
 # --- 1. build ------------------------------------------------------------------------------
+if ($SkipBuild) {
+  Step '1/5 Build (skipped - uploading the existing build)'
+} else {
 Step '1/5 Build'
 Run 'build packages/types' { npm run build -w packages/types }
 Run 'build packages/shared' { npm run build -w packages/shared }
@@ -75,6 +80,7 @@ if (-not $generateOk) {
 
 Run 'build apps/api' { npm run build -w apps/api }
 Run 'build apps/web' { npm run build -w apps/web }
+}
 $expectedJs = (Get-Content apps/web/dist/index.html -Raw | Select-String -Pattern 'assets/index-[^"]+\.js').Matches[0].Value
 # A local dev API URL baked into the bundle would make the live site call the user's own PC.
 if (Select-String -Path "apps/web/dist/$expectedJs" -Pattern 'localhost:4000' -SimpleMatch -Quiet) {
