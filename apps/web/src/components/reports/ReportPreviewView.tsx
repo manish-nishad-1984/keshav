@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useCallback, useState } from 'react';
 import { useQuery } from '@tanstack/react-query';
 import { ArrowLeft, Printer, Download, ImageOff } from 'lucide-react';
 import { apiClient, resolvePhotoUrl } from '../../lib/api-client';
@@ -11,17 +11,7 @@ import { REPORT_TYPES, formatMonthKey, type ReportKey } from './report-constants
 import type { LedgerRow } from '../payments/payment-constants';
 import { formatDate, fileDateStamp } from '../../lib/date';
 import { formatMoney } from '../../lib/format';
-
-type ProductionLine = {
-  id: string;
-  date: string;
-  photoUrl: string | null;
-  carrierQuantity: number;
-  carrierRate: string | null;
-  carrierTotal: string;
-  carrier: { fullName: string };
-  item: { itemName: string };
-};
+import { DailyProductionGrid, type GridRow, type ProductionLine } from './DailyProductionGrid';
 
 interface OrganizationDto {
   name: string;
@@ -69,6 +59,9 @@ export const ReportPreviewView = ({ reportKey, onBack }: ReportPreviewViewProps)
   const definition = REPORT_TYPES.find((r) => r.key === reportKey)!;
   const [dateFrom, setDateFrom] = useState('');
   const [dateTo, setDateTo] = useState('');
+  // Daily production: the rows the grid shows after its filters (Export follows them).
+  const [gridRows, setGridRows] = useState<GridRow[] | null>(null);
+  const onVisibleRowsChange = useCallback((rows: GridRow[]) => setGridRows(rows), []);
   const dateParams = { dateFrom: dateFrom || undefined, dateTo: dateTo || undefined };
 
   const { data: organization } = useQuery({
@@ -117,9 +110,20 @@ export const ReportPreviewView = ({ reportKey, onBack }: ReportPreviewViewProps)
 
   const handleExport = () => {
     const today = fileDateStamp();
-    if (reportKey === 'daily-production' || reportKey === 'photo-report') {
+    if (reportKey === 'daily-production') {
+      const rows = (gridRows ?? []).map((r) => [
+        r.dateText,
+        r.lot,
+        r.karigar,
+        r.design,
+        String(r.qty),
+        r.rate == null ? '—' : r.rate.toFixed(2),
+        r.amount.toFixed(2),
+      ]);
+      downloadCsv(`daily-production-${today}.csv`, ['Date', 'Lot', 'Karigar', 'Design', 'Qty', 'Rate', 'Amount'], rows);
+    } else if (reportKey === 'photo-report') {
       const rows = (entriesQuery.data?.items ?? [])
-        .filter((e) => reportKey === 'daily-production' || e.photoUrl)
+        .filter((e) => e.photoUrl)
         .map((e) => [
           formatDate(e.date),
           e.carrier.fullName,
@@ -175,53 +179,7 @@ export const ReportPreviewView = ({ reportKey, onBack }: ReportPreviewViewProps)
     }
 
     if (reportKey === 'daily-production') {
-      const items = entriesQuery.data?.items ?? [];
-      const total = items.reduce((sum, e) => sum + Number(e.carrierTotal), 0);
-      return (
-        <table className="data-table w-full text-left text-sm">
-          <thead className="border-b border-border text-2xs uppercase tracking-wider text-muted-foreground">
-            <tr>
-              <th className="px-3 py-2 font-medium">Sr.</th>
-              <th className="px-3 py-2 font-medium">Date</th>
-              <th className="px-3 py-2 font-medium">Karigar</th>
-              <th className="px-3 py-2 font-medium">Design</th>
-              <th className="px-3 py-2 font-medium text-right">Qty</th>
-              <th className="px-3 py-2 font-medium text-right">Rate</th>
-              <th className="px-3 py-2 font-medium text-right">Amount</th>
-            </tr>
-          </thead>
-          <tbody>
-            {items.map((e, i) => (
-              <tr key={e.id} className="border-b border-border last:border-0">
-                <td className="px-3 py-2">{i + 1}</td>
-                <td className="px-3 py-2">{formatDate(e.date)}</td>
-                <td className="px-3 py-2">{e.carrier.fullName}</td>
-                <td className="px-3 py-2">{e.item.itemName}</td>
-                <td className="numeric px-3 py-2 text-right">{e.carrierQuantity}</td>
-                <td className="numeric px-3 py-2 text-right">{e.carrierRate ? formatMoney(e.carrierRate) : '—'}</td>
-                <td className="numeric px-3 py-2 text-right">{formatMoney(e.carrierTotal)}</td>
-              </tr>
-            ))}
-            {!items.length ? (
-              <tr>
-                <td colSpan={7} className="px-3 py-8 text-center text-muted-foreground">
-                  No data for this range.
-                </td>
-              </tr>
-            ) : null}
-          </tbody>
-          {items.length ? (
-            <tfoot>
-              <tr className="border-t border-border font-semibold">
-                <td colSpan={6} className="px-3 py-2 text-right">
-                  Total
-                </td>
-                <td className="numeric px-3 py-2 text-right">{formatMoney(total)}</td>
-              </tr>
-            </tfoot>
-          ) : null}
-        </table>
-      );
+      return <DailyProductionGrid lines={entriesQuery.data?.items ?? []} onVisibleRowsChange={onVisibleRowsChange} />;
     }
 
     if (reportKey === 'photo-report') {
