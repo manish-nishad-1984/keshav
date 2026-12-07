@@ -59,6 +59,7 @@ const VARIABLE_LABELS: Record<string, string> = {
   paid: 'Money taken',
   times: 'Times taken',
   press: 'Online / Offline',
+  cuttype: 'Cutting rate type',
 };
 
 const VAR = /\{\{\s*(\w+)\s*\}\}/g;

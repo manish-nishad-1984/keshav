@@ -10,6 +10,7 @@ import {
 } from './cutting.schema';
 import * as service from './cutting.service';
 import { getLotHistory } from './lot-history';
+import { notifyWhatsapp } from '../whatsapp/whatsapp.events';
 import { getCuttingRateTypes, listCuttingKarigarOptions, saveCuttingRateTypes } from './cutting-labour';
 
 export const list = async (req: Request, res: Response) => {
@@ -42,12 +43,17 @@ export const create = async (req: Request, res: Response) => {
   const input = createCuttingEntrySchema.parse(req.body);
   const entry = await service.createCuttingEntry(req.auth!.organizationId, input, req.auth!.userId);
   ok(res, entry, 201);
+  // Tells the cutting karigar (if the lot has one) what they earned on it.
+  if (entry.cuttingKarigarId) notifyWhatsapp(req.auth!.organizationId, 'CUTTING', entry.id);
 };
 
 export const update = async (req: Request, res: Response) => {
   const input = updateCuttingEntrySchema.parse(req.body);
+  const before = await service.getCuttingEntry(req.auth!.organizationId, req.params.id);
   const entry = await service.updateCuttingEntry(req.auth!.organizationId, req.params.id, input, req.auth!.userId);
   ok(res, entry);
+  // Only when a cutting karigar is newly put on the lot (other edits: the send button on the list).
+  if (entry.cuttingKarigarId && entry.cuttingKarigarId !== before.cuttingKarigarId) notifyWhatsapp(req.auth!.organizationId, 'CUTTING', entry.id);
 };
 
 export const remove = async (req: Request, res: Response) => {

@@ -11,7 +11,7 @@ import { enqueue, normalizeNumber } from './whatsapp.service';
 // Which entries send a WhatsApp message, to whom, and with what text — all set by the admin in
 // Settings → WhatsApp → Messages. The text is a template: {{lot}}, {{qty}} ... are filled in per message.
 
-export type EventKey = 'DISTRIBUTION' | 'PRODUCTION' | 'ACCESSORY_ISSUE' | 'ACCESSORY_RETURN' | 'DELIVERY' | 'PAYMENT' | 'KARIGAR_STATEMENT' | 'PRESS';
+export type EventKey = 'DISTRIBUTION' | 'PRODUCTION' | 'ACCESSORY_ISSUE' | 'ACCESSORY_RETURN' | 'DELIVERY' | 'PAYMENT' | 'KARIGAR_STATEMENT' | 'PRESS' | 'CUTTING';
 
 // Extra input for a message that is not one entry: the period of a karigar report card.
 export interface ShareParams {
@@ -95,6 +95,15 @@ export const EVENT_DEFS: EventDef[] = [
     defaultTemplate: 'Namaste {{name}},\nPress ({{press}}): {{qty}} pcs jama hue.\nDate: {{date}}\n\n- {{company}}',
   },
   {
+    key: 'CUTTING',
+    label: 'Cutting labour (Variable cutting karigar)',
+    recipients: [{ key: 'karigar', label: 'Cutting karigar' }, EXTRA],
+    variables: [...COMMON, 'cuttype', 'rate', 'amount'],
+    defaultRecipients: ['karigar'],
+    defaultTemplate:
+      'Namaste {{name}},\nLot {{lot}} ({{design}}) ki cutting: {{qty}} pcs.\n{{cuttype}} @ Rs. {{rate}} = Rs. {{amount}}\nDate: {{date}}\n\n- {{company}}',
+  },
+  {
     key: 'PAYMENT',
     label: 'Payment to karigar',
     recipients: [{ key: 'karigar', label: 'Karigar' }, EXTRA],
@@ -137,6 +146,7 @@ export const SAMPLE_VALUES: Record<string, string> = {
   salary: 'Present 26 days, Absent 4, OT 6 h',
   pending: '3,500',
   press: 'Online',
+  cuttype: 'Offline',
   period: '01-10-2026 se 23-10-2026 tak',
   opening: '1,200',
   earned: '9,800',
@@ -366,6 +376,35 @@ const build = async (organizationId: string, event: EventKey, refId: string, par
         remarks: p.remarks ?? '',
       },
       people: [{ kind: 'karigar', id: p.karigar.id, name: p.karigar.fullName, mobile: p.karigar.mobile, karigarId: p.karigar.id }],
+    };
+  }
+
+  // Only a lot with a cutting karigar (paid per piece) has someone to tell.
+  if (event === 'CUTTING') {
+    const c = await prisma.cuttingEntry.findFirst({
+      where: { id: refId, organizationId, deletedAt: null },
+      include: {
+        item: LOT.select.item,
+        party: LOT.select.party,
+        book: LOT.select.book,
+        cuttingKarigar: PERSON,
+        rows: { include: { color: { select: { name: true } }, quantities: { include: { size: { select: { name: true } } } } } },
+      },
+    });
+    if (!c?.cuttingKarigar) return null;
+    const k = c.cuttingKarigar;
+    return {
+      refType: 'cutting_entry',
+      values: {
+        ...lotValues(c),
+        date: fmtDate(c.date),
+        qty: String(c.totalQuantity),
+        details: gridText(c.rows.flatMap((r) => r.quantities.map((q) => ({ color: r.color, size: q.size, quantity: q.quantity })))),
+        cuttype: c.cuttingRateLabel ?? '',
+        rate: money(c.cuttingRate),
+        amount: money(c.cuttingTotal),
+      },
+      people: [{ kind: 'karigar', id: k.id, name: k.fullName, mobile: k.mobile, karigarId: k.id }],
     };
   }
 

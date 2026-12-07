@@ -1,6 +1,7 @@
 import { useState } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { Plus, Search, Pencil, Trash2, Lock, LockOpen } from 'lucide-react';
+import { Plus, Search, Pencil, Trash2, Lock, LockOpen, MessageCircle } from 'lucide-react';
+import { WhatsAppSendDialog } from '../common/WhatsAppSendDialog';
 import { apiClient } from '../../lib/api-client';
 import { PageLayout } from '../../components/layout/PageLayout';
 import { Card } from '../ui/card';
@@ -37,6 +38,7 @@ export const CuttingListView = ({ onAdd, onEdit }: CuttingListViewProps) => {
   const [deleting, setDeleting] = useState<CuttingEntry | null>(null);
   const [closing, setClosing] = useState<CuttingEntry | null>(null);
   const [reopening, setReopening] = useState<CuttingEntry | null>(null);
+  const [whatsappId, setWhatsappId] = useState<string | null>(null);
   const queryClient = useQueryClient();
   const reopenMutation = useMutation({
     mutationFn: (id: string) => apiClient.post(`/cutting/${id}/reopen`),
@@ -132,7 +134,19 @@ export const CuttingListView = ({ onAdd, onEdit }: CuttingListViewProps) => {
                     <td className="px-4 py-2.5">
                       <Badge variant={entry.isOnline ? 'info' : 'muted'}>{entry.isOnline ? 'Online' : 'Offline'}</Badge>
                     </td>
-                    <td className="px-2 py-2.5">
+                    <td className="whitespace-nowrap px-2 py-2.5">
+                      {entry.cuttingKarigarId ? (
+                        <Button
+                          variant="ghost"
+                          size="icon"
+                          title="Send cutting labour on WhatsApp"
+                          aria-label={`WhatsApp cutting labour of lot ${entry.lotNumber}`}
+                          className="hover:text-emerald-600"
+                          onClick={() => setWhatsappId(entry.id)}
+                        >
+                          <MessageCircle />
+                        </Button>
+                      ) : null}
                       <Button variant="ghost" size="icon" aria-label={`Edit lot ${entry.lotNumber}`} disabled={!canUpdate || Boolean(entry.closedAt)} onClick={() => onEdit(entry)}>
                         <Pencil />
                       </Button>
@@ -169,6 +183,7 @@ export const CuttingListView = ({ onAdd, onEdit }: CuttingListViewProps) => {
 
         {data ? <Pagination meta={data.pagination} onPageChange={setPage} className="border-t border-border" /> : null}
       </Card>
+      <WhatsAppSendDialog event="CUTTING" refId={whatsappId} onOpenChange={(o) => !o && setWhatsappId(null)} />
       <CloseLotDialog lot={closing} onClose={() => setClosing(null)} />
       <ConfirmDialog
         open={reopening !== null}
