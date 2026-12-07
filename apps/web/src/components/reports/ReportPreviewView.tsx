@@ -8,10 +8,20 @@ import { Input } from '../ui/input';
 import { LoadingState } from '../ui/loading-state';
 import { DatePicker } from '../ui/date-picker';
 import { REPORT_TYPES, formatMonthKey, type ReportKey } from './report-constants';
-import type { ProductionEntry } from '../production-entries/production-entry-constants';
 import type { LedgerRow } from '../payments/payment-constants';
 import { formatDate, fileDateStamp } from '../../lib/date';
 import { formatMoney } from '../../lib/format';
+
+type ProductionLine = {
+  id: string;
+  date: string;
+  photoUrl: string | null;
+  carrierQuantity: number;
+  carrierRate: string | null;
+  carrierTotal: string;
+  carrier: { fullName: string };
+  item: { itemName: string };
+};
 
 interface OrganizationDto {
   name: string;
@@ -69,7 +79,8 @@ export const ReportPreviewView = ({ reportKey, onBack }: ReportPreviewViewProps)
 
   const entriesQuery = useQuery({
     queryKey: ['production-entries', 'report', reportKey, dateParams],
-    queryFn: () => apiClient.list<ProductionEntry>('/production-entries', { page: 1, pageSize: 1000, ...dateParams }),
+    // All entries of the range (the paged production list stops at 100 a page).
+    queryFn: async () => ({ items: await apiClient.get<ProductionLine[]>('/reports/production-lines', dateParams) }),
     enabled: reportKey === 'daily-production' || reportKey === 'photo-report',
   });
 
@@ -153,6 +164,15 @@ export const ReportPreviewView = ({ reportKey, onBack }: ReportPreviewViewProps)
 
   const renderTable = () => {
     if (isLoading) return <LoadingState variant="page" />;
+    // A failed load must not look like an empty report.
+    const failed = [entriesQuery, karigarSummaryQuery, itemSummaryQuery, monthlySummaryQuery, ledgerQuery].find((q) => q.isError);
+    if (failed) {
+      return (
+        <p className="px-3 py-8 text-center text-destructive">
+          Could not load this report{failed.error instanceof Error ? `: ${failed.error.message}` : ''}. Please try again.
+        </p>
+      );
+    }
 
     if (reportKey === 'daily-production') {
       const items = entriesQuery.data?.items ?? [];

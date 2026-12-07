@@ -9,3 +9,6 @@ export const getItemSummary = (organizationId: string, query: ReportDateRangeQue
 
 export const getMonthlySummary = (organizationId: string, query: ReportDateRangeQuery) =>
   repo.getMonthlySummary(organizationId, query.dateFrom, query.dateTo);
+
+export const getProductionLines = (organizationId: string, query: ReportDateRangeQuery) =>
+  repo.getProductionLines(organizationId, query.dateFrom, query.dateTo);

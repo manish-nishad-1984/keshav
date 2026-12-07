@@ -112,3 +112,23 @@ export const getMonthlySummary = async (organizationId: string, dateFrom?: Date,
   [...press, ...cutting, ...sample, ...salary].forEach((r) => (row(r.month).totalAmount += Number(r.totalAmount)));
   return [...months.values()].sort((x, y) => x.month.localeCompare(y.month));
 };
+
+// Every production entry in the range (Daily Production / Photo report). Not paged: a report prints
+// the whole range, which the paged /production-entries list (max 100 a page) cannot give.
+export const getProductionLines = (organizationId: string, dateFrom?: Date, dateTo?: Date) =>
+  prisma.productionEntry.findMany({
+    where: { organizationId, deletedAt: null, date: dateFilter(dateFrom, dateTo) },
+    select: {
+      id: true,
+      date: true,
+      lotNumber: true,
+      photoUrl: true,
+      carrierQuantity: true,
+      carrierRate: true,
+      carrierTotal: true,
+      carrier: { select: { fullName: true } },
+      item: { select: { itemName: true } },
+      cuttingEntry: { select: { lotNumber: true } },
+    },
+    orderBy: [{ date: 'asc' }, { createdAt: 'asc' }],
+  });
