@@ -7,8 +7,23 @@ export const listDeliveriesQuerySchema = z.object({
   cuttingEntryId: z.string().uuid().optional(),
   partyId: z.string().uuid().optional(),
   search: z.string().optional(),
+  // GST bill number added, or still pending; missing = all.
+  gst: z.enum(['ADDED', 'PENDING']).optional(),
 });
 export type ListDeliveriesQuery = z.infer<typeof listDeliveriesQuerySchema>;
+
+export const gstSummaryQuerySchema = listDeliveriesQuerySchema.pick({ bookId: true, partyId: true, search: true });
+export type GstSummaryQuery = z.infer<typeof gstSummaryQuerySchema>;
+
+// Blank is stored as null, so "pending" is only ever null.
+const gstBillNumberSchema = z
+  .string()
+  .trim()
+  .max(50)
+  .nullable()
+  .transform((v) => v || null);
+
+export const gstBillSchema = z.object({ gstBillNumber: gstBillNumberSchema });
 
 export const lotsQuerySchema = z.object({ bookId: z.string().uuid() });
 
@@ -42,6 +57,7 @@ export const createDeliverySchema = z.object({
   date: z.coerce.date(),
   entryTime: entryTimeSchema,
   billNumber: z.string().trim().max(50).nullable().optional(),
+  gstBillNumber: gstBillNumberSchema.optional(),
   remarks: z.string().trim().max(500).nullable().optional(),
   quantities: quantitiesSchema,
 });
@@ -52,6 +68,7 @@ export const updateDeliverySchema = z.object({
   date: z.coerce.date().optional(),
   entryTime: entryTimeSchema,
   billNumber: z.string().trim().max(50).nullable().optional(),
+  gstBillNumber: gstBillNumberSchema.optional(),
   remarks: z.string().trim().max(500).nullable().optional(),
   quantities: quantitiesSchema.optional(),
 });

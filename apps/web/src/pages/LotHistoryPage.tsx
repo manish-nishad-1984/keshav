@@ -85,7 +85,7 @@ interface LotHistory {
     remarks: string | null;
     lines: { name: string; unit: string; quantity: number }[];
   }[];
-  deliveries: { id: string; challanNumber: number; billNumber: string | null; date: string; entryTime: string | null; total: number; remarks: string | null; cells: Cell[] }[];
+  deliveries: { id: string; challanNumber: number; billNumber: string | null; gstBillNumber: string | null; date: string; entryTime: string | null; total: number; remarks: string | null; cells: Cell[] }[];
 }
 
 const STAGES: Record<Stage, { label: string; variant: 'muted' | 'warning' | 'info' | 'progress' | 'success' | 'neutral' }> = {
@@ -459,6 +459,7 @@ export const LotHistoryPage = () => {
                   <td className={`${td} numeric font-medium`}>
                     #{d.challanNumber}
                     {d.billNumber ? <span className="block text-xs font-normal text-muted-foreground">Bill {d.billNumber}</span> : null}
+                    {d.gstBillNumber ? <span className="block text-xs font-normal text-muted-foreground">GST Bill {d.gstBillNumber}</span> : null}
                   </td>
                   <td className={`${td} whitespace-nowrap`}>{when(d.date, d.entryTime)}</td>
                   <td className={td}>

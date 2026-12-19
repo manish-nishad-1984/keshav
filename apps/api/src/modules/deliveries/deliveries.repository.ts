@@ -20,31 +20,48 @@ const includeRelations = {
 
 const cellKey = (colorId: string, sizeId: string) => `${colorId}:${sizeId}`;
 
-export const listDeliveries = async (
-  organizationId: string,
-  page: number,
-  pageSize: number,
-  filters: { bookId?: string; cuttingEntryId?: string; partyId?: string; search?: string },
-) => {
+interface DeliveryFilters {
+  bookId?: string;
+  cuttingEntryId?: string;
+  partyId?: string;
+  search?: string;
+  gst?: 'ADDED' | 'PENDING';
+}
+
+const buildWhere = (organizationId: string, filters: DeliveryFilters): Prisma.DeliveryWhereInput => {
   const search = filters.search?.trim();
   const challan = search && /^\d+$/.test(search) ? Number(search) : undefined;
-  const where: Prisma.DeliveryWhereInput = {
+  return {
     organizationId,
     cuttingEntry: { deletedAt: null, ...(filters.bookId ? { bookId: filters.bookId } : {}) },
     ...(filters.cuttingEntryId ? { cuttingEntryId: filters.cuttingEntryId } : {}),
     ...(filters.partyId ? { partyId: filters.partyId } : {}),
+    ...(filters.gst ? { gstBillNumber: filters.gst === 'ADDED' ? { not: null } : null } : {}),
     ...(search
       ? {
           OR: [
             { cuttingEntry: { lotNumber: { contains: search, mode: 'insensitive' } } },
             { party: { name: { contains: search, mode: 'insensitive' } } },
             { billNumber: { contains: search, mode: 'insensitive' } },
+            { gstBillNumber: { contains: search, mode: 'insensitive' } },
             ...(challan !== undefined ? [{ challanNumber: challan }] : []),
           ],
         }
       : {}),
   };
+};
 
+// How many deliveries have a GST bill number and how many still need one (the filter's counts).
+export const countByGst = async (organizationId: string, filters: Omit<DeliveryFilters, 'gst'>) => {
+  const [added, pending] = await Promise.all([
+    prisma.delivery.count({ where: buildWhere(organizationId, { ...filters, gst: 'ADDED' }) }),
+    prisma.delivery.count({ where: buildWhere(organizationId, { ...filters, gst: 'PENDING' }) }),
+  ]);
+  return { added, pending, all: added + pending };
+};
+
+export const listDeliveries = async (organizationId: string, page: number, pageSize: number, filters: DeliveryFilters) => {
+  const where = buildWhere(organizationId, filters);
   const [items, total] = await Promise.all([
     prisma.delivery.findMany({
       where,
@@ -159,6 +176,7 @@ interface DeliveryHeaderData {
   date: Date;
   entryTime?: string | null;
   billNumber?: string | null;
+  gstBillNumber?: string | null;
   remarks?: string | null;
 }
 

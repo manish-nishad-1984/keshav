@@ -4,6 +4,8 @@ import { notifyWhatsapp } from '../whatsapp/whatsapp.events';
 import {
   availabilityQuerySchema,
   createDeliverySchema,
+  gstBillSchema,
+  gstSummaryQuerySchema,
   listDeliveriesQuerySchema,
   lotsQuerySchema,
   updateDeliverySchema,
@@ -14,6 +16,10 @@ export const list = async (req: Request, res: Response) => {
   const query = listDeliveriesQuerySchema.parse(req.query);
   const { items, total } = await service.listDeliveries(req.auth!.organizationId, query);
   okList(res, items, query.page, query.pageSize, total);
+};
+
+export const gstSummary = async (req: Request, res: Response) => {
+  ok(res, await service.getGstSummary(req.auth!.organizationId, gstSummaryQuerySchema.parse(req.query)));
 };
 
 export const lots = async (req: Request, res: Response) => {
@@ -44,6 +50,11 @@ export const create = async (req: Request, res: Response) => {
 export const update = async (req: Request, res: Response) => {
   const input = updateDeliverySchema.parse(req.body);
   ok(res, await service.updateDelivery(req.auth!.organizationId, req.params.id, input, req.auth!.userId));
+};
+
+export const setGstBill = async (req: Request, res: Response) => {
+  const { gstBillNumber } = gstBillSchema.parse(req.body);
+  ok(res, await service.setGstBill(req.auth!.organizationId, req.params.id, gstBillNumber, req.auth!.userId));
 };
 
 export const remove = async (req: Request, res: Response) => {

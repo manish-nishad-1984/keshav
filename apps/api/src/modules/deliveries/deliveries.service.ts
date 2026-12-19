@@ -5,7 +5,7 @@ import { assertLotOpen } from '../cutting/lot-open';
 import { describeLot } from '../cutting-distribution/cutting-distribution.service';
 import * as repo from './deliveries.repository';
 import type { DeliveryCell } from './deliveries.repository';
-import type { CreateDeliveryInput, ListDeliveriesQuery, UpdateDeliveryInput } from './deliveries.schema';
+import type { CreateDeliveryInput, GstSummaryQuery, ListDeliveriesQuery, UpdateDeliveryInput } from './deliveries.schema';
 
 type CuttingEntryWithRows = Awaited<ReturnType<typeof getCuttingEntry>>;
 
@@ -17,7 +17,10 @@ export const listDeliveries = (organizationId: string, query: ListDeliveriesQuer
     cuttingEntryId: query.cuttingEntryId,
     partyId: query.partyId,
     search: query.search,
+    gst: query.gst,
   });
+
+export const getGstSummary = (organizationId: string, query: GstSummaryQuery) => repo.countByGst(organizationId, query);
 
 export const listLots = (organizationId: string, bookId: string) => repo.listLotsWithProduction(organizationId, bookId);
 
@@ -128,6 +131,12 @@ export const updateDelivery = async (organizationId: string, id: string, input: 
     }
     return repo.updateDelivery(tx, id, header, cells, actorId);
   });
+};
+
+// Only the GST bill number: no pieces change, so a closed lot is fine (the bill often comes later).
+export const setGstBill = async (organizationId: string, id: string, gstBillNumber: string | null, actorId: string | null) => {
+  await getDelivery(organizationId, id);
+  return repo.updateDelivery(prisma, id, { gstBillNumber }, undefined, actorId);
 };
 
 export const deleteDelivery = async (organizationId: string, id: string) => {

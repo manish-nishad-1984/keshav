@@ -862,6 +862,8 @@ model Delivery {
   challanNumber  Int
   // Optional: the client's own bill number, for their reference (typed by the user).
   billNumber     String?
+  // GST bill number, usually added after the delivery; null = GST bill still pending.
+  gstBillNumber  String?
   cuttingEntryId String   @db.Uuid
   partyId        String   @db.Uuid
   date           DateTime @db.Date

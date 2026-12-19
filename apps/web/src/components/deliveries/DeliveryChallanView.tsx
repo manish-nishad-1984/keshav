@@ -154,6 +154,12 @@ export const DeliveryChallanView = ({ deliveryId, onBack, openWhatsapp = false }
                 <dd className="numeric font-semibold">{delivery.billNumber}</dd>
               </>
             ) : null}
+            {delivery.gstBillNumber ? (
+              <>
+                <dt className="text-muted-foreground">GST Bill No.</dt>
+                <dd className="numeric font-semibold">{delivery.gstBillNumber}</dd>
+              </>
+            ) : null}
             <dt className="text-muted-foreground">Date</dt>
             <dd className="numeric">
               {formatDate(delivery.date)}

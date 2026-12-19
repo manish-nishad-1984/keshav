@@ -195,6 +195,7 @@ export const getLotHistory = async (organizationId: string, bookId: string, lotN
       id: d.id,
       challanNumber: d.challanNumber,
       billNumber: d.billNumber,
+      gstBillNumber: d.gstBillNumber,
       date: d.date,
       entryTime: d.entryTime,
       total: d.totalQuantity,

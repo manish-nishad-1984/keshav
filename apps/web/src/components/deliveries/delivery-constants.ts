@@ -15,6 +15,8 @@ export interface Delivery {
   id: string;
   challanNumber: number;
   billNumber: string | null;
+  /** null = GST bill still pending. */
+  gstBillNumber: string | null;
   cuttingEntryId: string;
   partyId: string;
   date: string;
@@ -32,6 +34,13 @@ export interface Delivery {
   };
   party: { id: string; name: string; mobile: string | null; address: string | null };
   quantities: DeliveryQuantity[];
+}
+
+export type GstFilter = 'ALL' | 'PENDING' | 'ADDED';
+export interface GstSummary {
+  all: number;
+  added: number;
+  pending: number;
 }
 
 // A lot of the selected book that has production, for the lot dropdown.
