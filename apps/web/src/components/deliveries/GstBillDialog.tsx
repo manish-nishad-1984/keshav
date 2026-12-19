@@ -1,44 +1,51 @@
 import { useEffect, useState } from 'react';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { apiClient, ApiRequestError } from '../../lib/api-client';
-import { formatDate } from '../../lib/date';
 import { Button } from '../ui/button';
 import { Dialog, DialogBody, DialogContent, DialogFooter, DialogHeader, DialogTitle } from '../ui/dialog';
 import { FormAlert } from '../ui/form-alert';
 import { FormField } from '../ui/form-field';
 import { Input } from '../ui/input';
-import type { Delivery } from './delivery-constants';
-import { DELIVERIES_QUERY_KEY } from './delivery-constants';
+
+export interface GstBillTarget {
+  /** API path of the challan, e.g. /deliveries/<id>. */
+  path: string;
+  queryKey: readonly string[];
+  number: string;
+  partyName: string;
+  detail: string;
+  gstBillNumber: string | null;
+}
 
 interface GstBillDialogProps {
-  delivery: Delivery | null;
+  target: GstBillTarget | null;
   onClose: () => void;
 }
 
-// Adds, changes or removes only the GST bill number of a delivery. Works on a closed lot too: the GST
+// Adds, changes or removes only the GST bill number of a challan. Works on a closed lot too: the GST
 // bill is often made after the lot is finished.
-export const GstBillDialog = ({ delivery, onClose }: GstBillDialogProps) => {
+export const GstBillDialog = ({ target, onClose }: GstBillDialogProps) => {
   const queryClient = useQueryClient();
   const [value, setValue] = useState('');
   const [error, setError] = useState<string | null>(null);
   useEffect(() => {
-    setValue(delivery?.gstBillNumber ?? '');
+    setValue(target?.gstBillNumber ?? '');
     setError(null);
-  }, [delivery]);
+  }, [target]);
 
   const mutation = useMutation({
-    mutationFn: (gstBillNumber: string | null) => apiClient.patch<Delivery>(`/deliveries/${delivery?.id}/gst-bill`, { gstBillNumber }),
+    mutationFn: (gstBillNumber: string | null) => apiClient.patch(`${target?.path}/gst-bill`, { gstBillNumber }),
     onSuccess: () => {
-      void queryClient.invalidateQueries({ queryKey: DELIVERIES_QUERY_KEY });
+      void queryClient.invalidateQueries({ queryKey: target?.queryKey });
       onClose();
     },
     onError: (err) => setError(err instanceof ApiRequestError ? err.message : 'Something went wrong. Please try again.'),
   });
-  const current = delivery?.gstBillNumber ?? null;
+  const current = target?.gstBillNumber ?? null;
   const next = value.trim();
 
   return (
-    <Dialog open={Boolean(delivery)} onOpenChange={(open) => !open && !mutation.isPending && onClose()}>
+    <Dialog open={Boolean(target)} onOpenChange={(open) => !open && !mutation.isPending && onClose()}>
       <DialogContent className="max-w-md">
         <DialogHeader>
           <DialogTitle>{current ? 'Edit GST Bill Number' : 'Add GST Bill Number'}</DialogTitle>
@@ -53,13 +60,10 @@ export const GstBillDialog = ({ delivery, onClose }: GstBillDialogProps) => {
         >
           <DialogBody className="space-y-3">
             {error ? <FormAlert tone="error">{error}</FormAlert> : null}
-            {delivery ? (
+            {target ? (
               <p className="rounded-md bg-muted px-3 py-2 text-sm">
-                <span className="font-semibold">Challan #{delivery.challanNumber}</span> · {delivery.party.name}
-                <span className="block text-xs text-muted-foreground">
-                  Lot {delivery.cuttingEntry.lotNumber} · {delivery.cuttingEntry.item.itemName} · {delivery.totalQuantity.toLocaleString('en-IN')} pcs ·{' '}
-                  {formatDate(delivery.date)}
-                </span>
+                <span className="font-semibold">Challan {target.number}</span> · {target.partyName}
+                <span className="block text-xs text-muted-foreground">{target.detail}</span>
               </p>
             ) : null}
             <FormField label="GST Bill Number" required htmlFor="gst-bill-number">

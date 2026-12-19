@@ -19,6 +19,7 @@ import { partiesRouter } from '../modules/parties/parties.routes';
 import { booksRouter } from '../modules/books/books.routes';
 import { cuttingDistributionRouter } from '../modules/cutting-distribution/cutting-distribution.routes';
 import { deliveriesRouter } from '../modules/deliveries/deliveries.routes';
+import { outsourceChallansRouter } from '../modules/outsource-challans/outsource-challans.routes';
 import { accessoriesRouter } from '../modules/accessories/accessories.routes';
 import { accessoryIssuesRouter } from '../modules/accessory-issues/accessory-issues.routes';
 import { pressEntriesRouter } from '../modules/press-entries/press-entries.routes';
@@ -44,6 +45,7 @@ const protectedRoutes: ProtectedRoute[] = [
   { path: '/cutting', router: cuttingRouter },
   { path: '/cutting-distributions', router: cuttingDistributionRouter },
   { path: '/deliveries', router: deliveriesRouter },
+  { path: '/outsource-challans', router: outsourceChallansRouter },
   { path: '/accessories', router: accessoriesRouter },
   { path: '/accessory-issues', router: accessoryIssuesRouter },
   { path: '/production-entries', router: productionEntriesRouter },

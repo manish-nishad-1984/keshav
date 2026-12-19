@@ -31,6 +31,8 @@ export const updateBook = (
 // Deliberately counts soft-deleted cutting entries too: they still hold a real FK to the book.
 export const countCuttingEntriesInBook = (bookId: string) => prisma.cuttingEntry.count({ where: { bookId } });
 
+export const countOutsourceChallansInBook = (bookId: string) => prisma.outsourceChallan.count({ where: { bookId } });
+
 export const deleteBook = (id: string) => prisma.book.delete({ where: { id } });
 
 // Highest purely numeric lot number in the book, soft-deleted lots included so a number is never

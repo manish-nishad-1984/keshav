@@ -68,6 +68,7 @@ model Organization {
   accessoryTransactions AccessoryTransaction[]
   pressEntries          PressEntry[]
   deliveries            Delivery[]
+  outsourceChallans OutsourceChallan[]
 
     sampleEntries SampleEntry[]
 
@@ -397,6 +398,7 @@ model Color {
   cuttingRows            CuttingEntryRow[]
   distributionQuantities CuttingDistributionQuantity[]
   deliveryQuantities     DeliveryQuantity[]
+  outsourceQuantities    OutsourceChallanQuantity[]
   productionQuantities   ProductionEntryQuantity[]
 
   @@unique([organizationId, name])
@@ -542,6 +544,7 @@ model Book {
 
   organization   Organization   @relation(fields: [organizationId], references: [id], onDelete: Cascade)
   cuttingEntries CuttingEntry[]
+  outsourceChallans OutsourceChallan[]
 
   @@unique([organizationId, name])
   @@map("books")
@@ -565,6 +568,7 @@ model Party {
   organization   Organization   @relation(fields: [organizationId], references: [id], onDelete: Cascade)
   cuttingEntries CuttingEntry[]
   deliveries     Delivery[]
+  outsourceChallans OutsourceChallan[]
 
   @@unique([organizationId, name])
   @@map("parties")
@@ -659,6 +663,7 @@ model Size {
   quantities             CuttingRowQuantity[]
   distributionQuantities CuttingDistributionQuantity[]
   deliveryQuantities     DeliveryQuantity[]
+  outsourceQuantities    OutsourceChallanQuantity[]
   productionQuantities   ProductionEntryQuantity[]
 
   @@unique([organizationId, name])
@@ -900,6 +905,54 @@ model DeliveryQuantity {
 
   @@unique([deliveryId, colorId, sizeId])
   @@map("delivery_quantities")
+}
+
+// Delivery challan for goods made outside (no lot, no stock): its own number series, shown as OS-1, OS-2.
+model OutsourceChallan {
+  id             String   @id @default(uuid()) @db.Uuid
+  organizationId String   @db.Uuid
+  bookId         String   @db.Uuid
+  challanNumber  Int
+  partyId        String   @db.Uuid
+  designName     String
+  // Who made the goods (optional, for our own reference; never printed on the challan).
+  madeBy         String?
+  gstBillNumber  String?
+  date           DateTime @db.Date
+  // Optional time of day, "HH:mm".
+  entryTime      String?
+  remarks        String?
+  // Denormalized sum of the quantities, computed server-side on every write.
+  totalQuantity  Int      @default(0)
+  createdAt      DateTime @default(now())
+  updatedAt      DateTime @updatedAt
+  createdById    String?  @db.Uuid
+  updatedById    String?  @db.Uuid
+
+  organization Organization               @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+  book         Book                       @relation(fields: [bookId], references: [id])
+  party        Party                      @relation(fields: [partyId], references: [id])
+  quantities   OutsourceChallanQuantity[]
+
+  @@unique([organizationId, challanNumber])
+  @@index([bookId])
+  @@index([partyId])
+  @@map("outsource_challans")
+}
+
+model OutsourceChallanQuantity {
+  id        String @id @default(uuid()) @db.Uuid
+  challanId String @db.Uuid
+  colorId   String @db.Uuid
+  sizeId    String @db.Uuid
+  quantity  Int
+
+  challan OutsourceChallan @relation(fields: [challanId], references: [id], onDelete: Cascade)
+  color   Color            @relation(fields: [colorId], references: [id])
+  size    Size             @relation(fields: [sizeId], references: [id])
+
+  @@unique([challanId, colorId, sizeId])
+  @@map("outsource_challan_quantities")
 }
 
 model ProductionEntry {

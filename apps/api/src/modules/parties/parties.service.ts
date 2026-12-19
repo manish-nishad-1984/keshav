@@ -31,5 +31,8 @@ export const deleteParty = async (organizationId: string, id: string) => {
   if ((await repo.countCuttingEntriesForParty(id)) > 0) {
     throw conflict('Cutting lots already use this party — deactivate it instead of deleting');
   }
+  if ((await repo.countOutsourceChallansForParty(id)) > 0) {
+    throw conflict('Outsource challans already use this party — deactivate it instead of deleting');
+  }
   await repo.deleteParty(id);
 };

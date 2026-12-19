@@ -30,6 +30,7 @@ export const updateSize = (
 // Counts quantities of soft-deleted cutting entries too: they still hold a real FK to the size.
 export const countQuantitiesForSize = async (sizeId: string) =>
   (await prisma.cuttingRowQuantity.count({ where: { sizeId } })) +
-  (await prisma.cuttingDistributionQuantity.count({ where: { sizeId } }));
+  (await prisma.cuttingDistributionQuantity.count({ where: { sizeId } })) +
+  (await prisma.outsourceChallanQuantity.count({ where: { sizeId } }));
 
 export const deleteSize = (id: string) => prisma.size.delete({ where: { id } });

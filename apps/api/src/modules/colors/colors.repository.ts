@@ -22,6 +22,7 @@ export const updateColor = (
 // cascade/set-null, so rows of a soft-deleted cutting entry still hold a real FK to this color.
 export const countCuttingEntriesWithColor = async (colorId: string) =>
   (await prisma.cuttingEntryRow.count({ where: { colorId } })) +
-  (await prisma.cuttingDistributionQuantity.count({ where: { colorId } }));
+  (await prisma.cuttingDistributionQuantity.count({ where: { colorId } })) +
+  (await prisma.outsourceChallanQuantity.count({ where: { colorId } }));
 
 export const deleteColor = (id: string) => prisma.color.delete({ where: { id } });

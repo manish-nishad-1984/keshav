@@ -34,6 +34,6 @@ export const updateColor = async (
 export const deleteColor = async (organizationId: string, id: string) => {
   await getColor(organizationId, id);
   const usageCount = await repo.countCuttingEntriesWithColor(id);
-  if (usageCount > 0) throw conflict('Remove or reassign the cutting entries using this color before deleting it');
+  if (usageCount > 0) throw conflict('Remove or reassign the cutting entries or outsource challans using this color before deleting it');
   await repo.deleteColor(id);
 };

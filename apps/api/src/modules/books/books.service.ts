@@ -66,5 +66,8 @@ export const deleteBook = async (organizationId: string, id: string) => {
   if ((await repo.countCuttingEntriesInBook(id)) > 0) {
     throw conflict('This book already has cutting lots — deactivate it instead of deleting');
   }
+  if ((await repo.countOutsourceChallansInBook(id)) > 0) {
+    throw conflict('This book already has outsource challans — deactivate it instead of deleting');
+  }
   await repo.deleteBook(id);
 };

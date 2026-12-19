@@ -16,7 +16,7 @@ export const gstSummaryQuerySchema = listDeliveriesQuerySchema.pick({ bookId: tr
 export type GstSummaryQuery = z.infer<typeof gstSummaryQuerySchema>;
 
 // Blank is stored as null, so "pending" is only ever null.
-const gstBillNumberSchema = z
+export const gstBillNumberSchema = z
   .string()
   .trim()
   .max(50)

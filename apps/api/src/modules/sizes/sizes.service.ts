@@ -38,7 +38,7 @@ export const updateSize = async (organizationId: string, id: string, input: Upda
 export const deleteSize = async (organizationId: string, id: string) => {
   await getSize(organizationId, id);
   if ((await repo.countQuantitiesForSize(id)) > 0) {
-    throw conflict('Cutting lots already use this size — deactivate it instead of deleting');
+    throw conflict('Cutting lots or outsource challans already use this size — deactivate it instead of deleting');
   }
   await repo.deleteSize(id);
 };

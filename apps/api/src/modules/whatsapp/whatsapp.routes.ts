@@ -30,6 +30,7 @@ const SHARE_PERMISSION: Record<string, PermissionKey> = {
   KARIGAR_STATEMENT: 'payments:view',
   PRESS: 'press_entries:view',
   CUTTING: 'cutting:view',
+  OUTSOURCE_CHALLAN: 'deliveries:view',
 };
 const canShare = (req: Request, res: Response, next: NextFunction) =>
   requirePermission(SHARE_PERMISSION[req.params.event] ?? 'company_settings:manage')(req, res, next);

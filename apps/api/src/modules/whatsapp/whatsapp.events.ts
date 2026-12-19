@@ -11,7 +11,7 @@ import { enqueue, normalizeNumber } from './whatsapp.service';
 // Which entries send a WhatsApp message, to whom, and with what text — all set by the admin in
 // Settings → WhatsApp → Messages. The text is a template: {{lot}}, {{qty}} ... are filled in per message.
 
-export type EventKey = 'DISTRIBUTION' | 'PRODUCTION' | 'ACCESSORY_ISSUE' | 'ACCESSORY_RETURN' | 'DELIVERY' | 'PAYMENT' | 'KARIGAR_STATEMENT' | 'PRESS' | 'CUTTING';
+export type EventKey = 'DISTRIBUTION' | 'PRODUCTION' | 'ACCESSORY_ISSUE' | 'ACCESSORY_RETURN' | 'DELIVERY' | 'PAYMENT' | 'KARIGAR_STATEMENT' | 'PRESS' | 'CUTTING' | 'OUTSOURCE_CHALLAN';
 
 // Extra input for a message that is not one entry: the period of a karigar report card.
 export interface ShareParams {
@@ -85,6 +85,16 @@ export const EVENT_DEFS: EventDef[] = [
     defaultRecipients: ['party'],
     defaultTemplate:
       'Namaste {{name}},\nLot {{lot}} ({{design}}) ke {{qty}} pcs deliver kiye gaye.\nChallan No: {{challan}}\nDate: {{date}}\n{{details}}\n\n- {{company}}',
+  },
+  {
+    key: 'OUTSOURCE_CHALLAN',
+    label: 'Outsource challan to party',
+    recipients: [{ key: 'party', label: 'Party' }, EXTRA],
+    variables: ['name', 'company', 'design', 'party', 'date', 'qty', 'details', 'challan', 'bill', 'remarks'],
+    defaultRecipients: ['party'],
+    defaultOff: true,
+    defaultTemplate:
+      'Namaste {{name}},\n{{design}} ke {{qty}} pcs deliver kiye gaye.\nChallan No: {{challan}}\nDate: {{date}}\n{{details}}\n\n- {{company}}',
   },
   {
     key: 'PRESS',
@@ -376,6 +386,28 @@ const build = async (organizationId: string, event: EventKey, refId: string, par
         remarks: p.remarks ?? '',
       },
       people: [{ kind: 'karigar', id: p.karigar.id, name: p.karigar.fullName, mobile: p.karigar.mobile, karigarId: p.karigar.id }],
+    };
+  }
+
+  if (event === 'OUTSOURCE_CHALLAN') {
+    const o = await prisma.outsourceChallan.findFirst({
+      where: { id: refId, organizationId },
+      include: { party: { select: { id: true, name: true, mobile: true } }, quantities: QTY },
+    });
+    if (!o) return null;
+    return {
+      refType: 'outsource_challan',
+      values: {
+        design: o.designName,
+        party: o.party.name,
+        date: fmtDate(o.date),
+        qty: String(o.totalQuantity),
+        details: gridText(o.quantities),
+        challan: `OS-${o.challanNumber}`,
+        bill: o.gstBillNumber ?? '',
+        remarks: o.remarks ?? '',
+      },
+      people: [{ kind: 'party', id: o.party.id, name: o.party.name, mobile: o.party.mobile }],
     };
   }
 

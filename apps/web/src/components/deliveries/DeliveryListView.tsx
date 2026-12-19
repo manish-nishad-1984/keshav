@@ -1,6 +1,6 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useMemo, useState, type ReactNode } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { Plus, Search, Pencil, Eye, Trash2, MessageCircle, CircleCheck, ReceiptIndianRupee } from 'lucide-react';
+import { Plus, Search, Pencil, Eye, Trash2, MessageCircle } from 'lucide-react';
 import { apiClient, ApiRequestError } from '../../lib/api-client';
 import { PageLayout } from '../../components/layout/PageLayout';
 import { Card } from '../ui/card';
@@ -13,34 +13,41 @@ import { ConfirmDialog } from '../common/ConfirmDialog';
 import { usePermissions } from '../../hooks/use-permissions';
 import { useSelectedBook } from '../../hooks/use-selected-book';
 import { formatDate } from '../../lib/date';
-import { cn } from '../../lib/utils';
-import { Badge } from '../ui/badge';
 import { GstBillDialog } from './GstBillDialog';
+import { GstBillCell, GstFilterButtons } from './gst-bill-controls';
 import type { Delivery, GstFilter, GstSummary } from './delivery-constants';
 import { DELIVERIES_QUERY_KEY } from './delivery-constants';
 
 const colourNames = (d: Delivery) => [...new Set(d.quantities.map((q) => q.color.name))].join(', ');
 
-const GST_FILTERS: { key: GstFilter; label: string; count: keyof GstSummary }[] = [
-  { key: 'ALL', label: 'All', count: 'all' },
-  { key: 'PENDING', label: 'GST bill pending', count: 'pending' },
-  { key: 'ADDED', label: 'GST bill added', count: 'added' },
-];
-
 interface DeliveryListViewProps {
+  /** The Lot Delivery / Outsource Delivery switch. */
+  tabs: ReactNode;
   onAdd: () => void;
   onEdit: (delivery: Delivery) => void;
   onChallan: (delivery: Delivery) => void;
   onWhatsapp: (delivery: Delivery) => void;
 }
 
-export const DeliveryListView = ({ onAdd, onEdit, onChallan, onWhatsapp }: DeliveryListViewProps) => {
+export const DeliveryListView = ({ tabs, onAdd, onEdit, onChallan, onWhatsapp }: DeliveryListViewProps) => {
   const queryClient = useQueryClient();
   const { hasPermission, isSuperAdmin } = usePermissions();
   const [search, setSearch] = useState('');
   const [page, setPage] = useState(1);
   const [gst, setGst] = useState<GstFilter>('ALL');
   const [gstFor, setGstFor] = useState<Delivery | null>(null);
+  const gstTarget = useMemo(
+    () =>
+      gstFor && {
+        path: `/deliveries/${gstFor.id}`,
+        queryKey: DELIVERIES_QUERY_KEY,
+        number: `#${gstFor.challanNumber}`,
+        partyName: gstFor.party.name,
+        gstBillNumber: gstFor.gstBillNumber,
+        detail: `Lot ${gstFor.cuttingEntry.lotNumber} · ${gstFor.cuttingEntry.item.itemName} · ${gstFor.totalQuantity.toLocaleString('en-IN')} pcs · ${formatDate(gstFor.date)}`,
+      },
+    [gstFor],
+  );
   const [toDelete, setToDelete] = useState<Delivery | null>(null);
   const [error, setError] = useState<string | null>(null);
   const { selectedBook, isLoading: booksLoading } = useSelectedBook();
@@ -92,6 +99,7 @@ export const DeliveryListView = ({ onAdd, onEdit, onChallan, onWhatsapp }: Deliv
         ) : null
       }
     >
+      {tabs}
       {error ? <FormAlert tone="error">{error}</FormAlert> : null}
       <Card>
         <div className="flex flex-wrap items-center gap-2 border-b border-border px-4 py-3">
@@ -107,26 +115,14 @@ export const DeliveryListView = ({ onAdd, onEdit, onChallan, onWhatsapp }: Deliv
               }}
             />
           </div>
-          <div className="flex flex-wrap gap-1.5 sm:ml-auto" role="group" aria-label="Filter by GST bill">
-            {GST_FILTERS.map((f) => (
-              <button
-                key={f.key}
-                type="button"
-                aria-pressed={gst === f.key}
-                className={cn(
-                  'inline-flex h-8 items-center gap-1.5 rounded-md border px-3 text-xs font-medium transition-colors max-sm:h-10',
-                  gst === f.key ? 'border-primary bg-primary text-primary-foreground' : 'border-border text-muted-foreground hover:bg-accent',
-                )}
-                onClick={() => {
-                  setPage(1);
-                  setGst(f.key);
-                }}
-              >
-                {f.label}
-                {gstCounts ? <span className="numeric">({gstCounts[f.count].toLocaleString('en-IN')})</span> : null}
-              </button>
-            ))}
-          </div>
+          <GstFilterButtons
+            value={gst}
+            counts={gstCounts}
+            onChange={(value) => {
+              setPage(1);
+              setGst(value);
+            }}
+          />
         </div>
 
         {isLoading || booksLoading ? (
@@ -154,28 +150,7 @@ export const DeliveryListView = ({ onAdd, onEdit, onChallan, onWhatsapp }: Deliv
                     <td className="numeric px-4 py-2.5 font-semibold">#{d.challanNumber}</td>
                     <td className="px-4 py-2.5 text-muted-foreground">{d.billNumber ?? '—'}</td>
                     <td className="whitespace-nowrap px-4 py-2.5">
-                      {d.gstBillNumber ? (
-                        <button
-                          type="button"
-                          className="rounded-md disabled:cursor-default"
-                          disabled={!canUpdate}
-                          title={canUpdate ? 'Change GST bill number' : undefined}
-                          aria-label={`GST bill ${d.gstBillNumber} of challan ${d.challanNumber}`}
-                          onClick={() => setGstFor(d)}
-                        >
-                          <Badge variant="success" className="gap-1">
-                            <CircleCheck className="size-3.5" />
-                            {d.gstBillNumber}
-                          </Badge>
-                        </button>
-                      ) : canUpdate ? (
-                        <Button variant="outline" size="sm" aria-label={`Add GST bill number to challan ${d.challanNumber}`} onClick={() => setGstFor(d)}>
-                          <ReceiptIndianRupee />
-                          Add GST Bill
-                        </Button>
-                      ) : (
-                        <Badge variant="warning">Pending</Badge>
-                      )}
+                      <GstBillCell gstBillNumber={d.gstBillNumber} number={`#${d.challanNumber}`} canUpdate={canUpdate} onOpen={() => setGstFor(d)} />
                     </td>
                     <td className="whitespace-nowrap px-4 py-2.5 text-muted-foreground">
                       {formatDate(d.date)}
@@ -246,7 +221,7 @@ export const DeliveryListView = ({ onAdd, onEdit, onChallan, onWhatsapp }: Deliv
         {data ? <Pagination meta={data.pagination} onPageChange={setPage} className="border-t border-border" /> : null}
       </Card>
 
-      <GstBillDialog delivery={gstFor} onClose={() => setGstFor(null)} />
+      <GstBillDialog target={gstTarget} onClose={() => setGstFor(null)} />
 
       <ConfirmDialog
         open={Boolean(toDelete)}

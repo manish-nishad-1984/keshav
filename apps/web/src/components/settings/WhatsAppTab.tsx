@@ -69,6 +69,7 @@ const EVENT_LABELS: Record<string, string> = {
   KARIGAR_STATEMENT: 'Report card',
   PRESS: 'Press',
   CUTTING: 'Cutting',
+  OUTSOURCE_CHALLAN: 'Outsource challan',
 };
 
 const CONFIG_KEY = ['whatsapp', 'config'] as const;

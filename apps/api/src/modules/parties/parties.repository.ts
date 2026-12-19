@@ -18,5 +18,6 @@ export const updateParty = (id: string, data: UpdatePartyInput, updatedById: str
 
 // Counts soft-deleted cutting entries too: they still hold a real FK to the party.
 export const countCuttingEntriesForParty = (partyId: string) => prisma.cuttingEntry.count({ where: { partyId } });
+export const countOutsourceChallansForParty = (partyId: string) => prisma.outsourceChallan.count({ where: { partyId } });
 
 export const deleteParty = (id: string) => prisma.party.delete({ where: { id } });
