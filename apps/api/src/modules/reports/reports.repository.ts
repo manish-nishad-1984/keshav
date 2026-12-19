@@ -132,3 +132,19 @@ export const getProductionLines = (organizationId: string, dateFrom?: Date, date
     },
     orderBy: [{ date: 'asc' }, { createdAt: 'asc' }],
   });
+
+// Production entries with alteration pieces (Alteration report), of open and closed lots alike.
+export const getAlterationLines = (organizationId: string, dateFrom?: Date, dateTo?: Date) =>
+  prisma.productionEntry.findMany({
+    where: { organizationId, deletedAt: null, alterationQuantity: { gt: 0 }, date: dateFilter(dateFrom, dateTo) },
+    select: {
+      id: true,
+      date: true,
+      alterationQuantity: true,
+      remarks: true,
+      carrier: { select: { fullName: true } },
+      item: { select: { itemName: true } },
+      cuttingEntry: { select: { id: true, lotNumber: true, closedAt: true, closeNote: true, party: { select: { name: true } } } },
+    },
+    orderBy: [{ date: 'desc' }, { createdAt: 'desc' }],
+  });

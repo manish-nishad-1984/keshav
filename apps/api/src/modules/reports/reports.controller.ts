@@ -22,3 +22,8 @@ export const productionLines = async (req: Request, res: Response) => {
   const query = reportDateRangeQuerySchema.parse(req.query);
   ok(res, await service.getProductionLines(req.auth!.organizationId, query));
 };
+
+export const alterationLines = async (req: Request, res: Response) => {
+  const query = reportDateRangeQuerySchema.parse(req.query);
+  ok(res, await service.getAlterationLines(req.auth!.organizationId, query));
+};

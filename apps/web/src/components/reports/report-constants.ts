@@ -1,5 +1,6 @@
 export type ReportKey =
   | 'daily-production'
+  | 'alteration-report'
   | 'karigar-summary'
   | 'item-summary'
   | 'payment-report'
@@ -20,6 +21,13 @@ export const REPORT_TYPES: ReportDefinition[] = [
     title: 'Daily Production Report',
     description: 'Date-wise garment production',
     icon: 'CalendarDays',
+    usesDateRange: true,
+  },
+  {
+    key: 'alteration-report',
+    title: 'Alteration Report',
+    description: 'Alteration pieces by lot and karigar, open and closed lots',
+    icon: 'Scissors',
     usesDateRange: true,
   },
   {

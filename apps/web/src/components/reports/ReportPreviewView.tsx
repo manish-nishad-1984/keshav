@@ -12,6 +12,7 @@ import type { LedgerRow } from '../payments/payment-constants';
 import { formatDate, fileDateStamp } from '../../lib/date';
 import { formatMoney } from '../../lib/format';
 import { DailyProductionGrid, type GridRow, type ProductionLine } from './DailyProductionGrid';
+import { AlterationGrid, type AlterationLine, type AlterationRow } from './AlterationGrid';
 
 interface OrganizationDto {
   name: string;
@@ -50,6 +51,8 @@ const downloadCsv = (filename: string, header: string[], rows: string[][]) => {
   URL.revokeObjectURL(url);
 };
 
+const NO_LINES: AlterationLine[] = [];
+
 interface ReportPreviewViewProps {
   reportKey: ReportKey;
   onBack: () => void;
@@ -75,6 +78,14 @@ export const ReportPreviewView = ({ reportKey, onBack }: ReportPreviewViewProps)
     // All entries of the range (the paged production list stops at 100 a page).
     queryFn: async () => ({ items: await apiClient.get<ProductionLine[]>('/reports/production-lines', dateParams) }),
     enabled: reportKey === 'daily-production' || reportKey === 'photo-report',
+  });
+
+  const [alterationRows, setAlterationRows] = useState<AlterationRow[]>([]);
+  const onAlterationRowsChange = useCallback((rows: AlterationRow[]) => setAlterationRows(rows), []);
+  const alterationQuery = useQuery({
+    queryKey: ['reports', 'alteration-lines', dateParams],
+    queryFn: () => apiClient.get<AlterationLine[]>('/reports/alteration-lines', dateParams),
+    enabled: reportKey === 'alteration-report',
   });
 
   const karigarSummaryQuery = useQuery({
@@ -103,6 +114,7 @@ export const ReportPreviewView = ({ reportKey, onBack }: ReportPreviewViewProps)
 
   const isLoading =
     entriesQuery.isLoading ||
+    alterationQuery.isLoading ||
     karigarSummaryQuery.isLoading ||
     itemSummaryQuery.isLoading ||
     monthlySummaryQuery.isLoading ||
@@ -121,6 +133,9 @@ export const ReportPreviewView = ({ reportKey, onBack }: ReportPreviewViewProps)
         r.amount.toFixed(2),
       ]);
       downloadCsv(`daily-production-${today}.csv`, ['Date', 'Lot', 'Karigar', 'Design', 'Qty', 'Rate', 'Amount'], rows);
+    } else if (reportKey === 'alteration-report') {
+      const rows = alterationRows.map((r) => [r.dateText, r.lot, r.karigar, r.design, r.party, String(r.qty), r.status, r.closedText, r.note]);
+      downloadCsv(`alteration-report-${today}.csv`, ['Date', 'Lot', 'Karigar', 'Design', 'Party', 'Alteration Pcs', 'Lot Status', 'Closed On', 'Remarks'], rows);
     } else if (reportKey === 'photo-report') {
       const rows = (entriesQuery.data?.items ?? [])
         .filter((e) => e.photoUrl)
@@ -169,7 +184,7 @@ export const ReportPreviewView = ({ reportKey, onBack }: ReportPreviewViewProps)
   const renderTable = () => {
     if (isLoading) return <LoadingState variant="page" />;
     // A failed load must not look like an empty report.
-    const failed = [entriesQuery, karigarSummaryQuery, itemSummaryQuery, monthlySummaryQuery, ledgerQuery].find((q) => q.isError);
+    const failed = [entriesQuery, alterationQuery, karigarSummaryQuery, itemSummaryQuery, monthlySummaryQuery, ledgerQuery].find((q) => q.isError);
     if (failed) {
       return (
         <p className="px-3 py-8 text-center text-destructive">
@@ -180,6 +195,10 @@ export const ReportPreviewView = ({ reportKey, onBack }: ReportPreviewViewProps)
 
     if (reportKey === 'daily-production') {
       return <DailyProductionGrid lines={entriesQuery.data?.items ?? []} onVisibleRowsChange={onVisibleRowsChange} />;
+    }
+
+    if (reportKey === 'alteration-report') {
+      return <AlterationGrid lines={alterationQuery.data ?? NO_LINES} onVisibleRowsChange={onAlterationRowsChange} />;
     }
 
     if (reportKey === 'photo-report') {
